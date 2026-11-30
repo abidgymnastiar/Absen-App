@@ -28,6 +28,37 @@ export async function saveAttendance(periodId: string, recordId: string | null, 
   revalidatePath('/periode-absensi', 'layout');
 }
 
+export async function deleteAttendanceOvertime(
+  periodId: string,
+  { employeeId, date, type }: Omit<AttendanceOvertime, 'minutes'>
+) {
+  const dataGroupId = databaseId(periodId);
+  if (
+    !dataGroupId ||
+    typeof employeeId !== 'string' ||
+    !employeeId.trim() ||
+    employeeId.length > 50 ||
+    typeof date !== 'string' ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    (type !== 'L' && type !== 'LB')
+  ) {
+    throw new Error('Data lembur tidak valid.');
+  }
+  const attendanceDate = new Date(date);
+  if (
+    Number.isNaN(attendanceDate.getTime()) ||
+    attendanceDate.toISOString().slice(0, 10) !== date
+  ) {
+    throw new Error('Tanggal lembur tidak valid.');
+  }
+
+  await prisma.attendanceOvertime.deleteMany({
+    where: { dataGroupId, employeeId, date: attendanceDate, type },
+  });
+  revalidatePath('/periode-absensi', 'layout');
+  revalidatePath(`/payroll/${dataGroupId}`);
+}
+
 export async function deleteAttendance(periodId: string, recordId: string) {
   const dataGroupId = databaseId(periodId);
   const id = databaseId(recordId);

@@ -74,8 +74,8 @@ export default function AttendanceImport({ periods = [], period }: AttendanceImp
         <p role="status" className="order-last basis-full text-sm text-success">
           {summary.newEmployeeCount} pegawai baru · {summary.count} scan ditambahkan ·{' '}
           {summary.skipped} scan sama dilewati.{' '}
-          <Link href={`/periode-absensi/${summary.id}/ringkasan`} className="font-medium underline">
-            Lihat ringkasan
+          <Link href={`/periode-absensi/${summary.id}/rekap`} className="font-medium underline">
+            Lihat rekap
           </Link>
         </p>
       )}

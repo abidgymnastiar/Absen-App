@@ -87,10 +87,10 @@ export default function AttendanceRecords({
         <div className="flex flex-wrap gap-2">
           <AttendanceImport period={period} />
           <Link
-            href={`/periode-absensi/${period.id}/ringkasan`}
+            href={`/periode-absensi/${period.id}/rekap`}
             className="btn btn-sm border border-default-200 text-default-700"
           >
-            <LuFileChartColumn className="size-4" aria-hidden="true" /> Ringkasan
+            <LuFileChartColumn className="size-4" aria-hidden="true" /> Rekap
           </Link>
           <button
             type="button"

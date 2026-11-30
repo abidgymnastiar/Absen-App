@@ -18,7 +18,7 @@ import {
 import AttendanceDayDialog from './AttendanceDayDialog';
 import AttendanceHolidayDialog from './AttendanceHolidayDialog';
 import AttendanceOvertimeDialog from './AttendanceOvertimeDialog';
-import type { AttendanceOvertime } from '../../overtime';
+import type { AttendanceOvertime, OvertimeType } from '../../overtime';
 import { exportAttendance } from './exportAttendance';
 
 const recapColumns = [
@@ -36,6 +36,8 @@ const recapColumns = [
     color: 'bg-default-100 text-default-800',
   },
 ] as const;
+
+const employeeNameOrder = new Intl.Collator('id', { sensitivity: 'base', numeric: true });
 
 type DaySelection = {
   employeeId: string;
@@ -57,7 +59,11 @@ export default function AttendanceSummary({
   holidaySchedules: AttendanceHolidaySchedule[];
   overtimeEntries: AttendanceOvertime[];
 }) {
-  const [overtimeOpen, setOvertimeOpen] = useState(false);
+  const [overtimeTarget, setOvertimeTarget] = useState<{
+    date: string;
+    employeeId?: string;
+    initialType?: OvertimeType;
+  } | null>(null);
   const [overtimeMessage, setOvertimeMessage] = useState('');
   const overtimeButton = useRef<HTMLButtonElement>(null);
   const [holidayOpen, setHolidayOpen] = useState(false);
@@ -169,8 +175,13 @@ export default function AttendanceSummary({
       roster.get(employeeId)?.days.set(date, dailyIndicators[correction].status);
   }
 
-  const periodEmployees = [...roster].filter(([id]) => id.trim());
-  const employees = [...roster].filter(([id, employee]) =>
+  const sortedRoster = [...roster].sort(
+    ([aId, a], [bId, b]) =>
+      employeeNameOrder.compare(a.name.trim() || aId, b.name.trim() || bId) ||
+      employeeNameOrder.compare(aId, bId)
+  );
+  const periodEmployees = sortedRoster.filter(([id]) => id.trim());
+  const employees = sortedRoster.filter(([id, employee]) =>
     `${id} ${employee.name}`.toLowerCase().includes(query.trim().toLowerCase())
   );
 
@@ -181,6 +192,13 @@ export default function AttendanceSummary({
   const visibleDates = showDaily
     ? dates.map(date => ({ date, isSunday: new Date(date).getUTCDay() === 0 }))
     : [];
+  const overtimeByDay = new Map<string, AttendanceOvertime[]>();
+  for (const entry of overtimeEntries) {
+    const key = attendanceDayKey(entry.employeeId, entry.date);
+    const entries = overtimeByDay.get(key) ?? [];
+    entries.push(entry);
+    overtimeByDay.set(key, entries);
+  }
 
   async function downloadExcel() {
     setExporting(true);
@@ -204,11 +222,13 @@ export default function AttendanceSummary({
         duplicateDayCount={duplicateDayCount}
       />
 
-      <div className="card mb-5">
+      <section className="card @container mb-5 min-w-0" aria-labelledby="attendance-recap-title">
         <div className="space-y-4 border-b border-default-200 px-4 py-4 sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-heading">Rekap per Karyawan</h2>
+              <h2 id="attendance-recap-title" className="text-base font-semibold text-heading">
+                Rekap per Karyawan
+              </h2>
               <p className="text-xs text-default-600" aria-live="polite">
                 {dates.length > 0 ? employees.length : 0} karyawan · {dates.length} hari
               </p>
@@ -249,7 +269,7 @@ export default function AttendanceSummary({
                 disabled={!period.startDate || !periodEmployees.length}
                 onClick={() => {
                   setOvertimeMessage('');
-                  setOvertimeOpen(true);
+                  setOvertimeTarget({ date: dates[0] ?? period.startDate });
                 }}
               >
                 <LuClock className="size-4" aria-hidden="true" />
@@ -257,8 +277,8 @@ export default function AttendanceSummary({
               </button>
             </div>
           </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
-            <div className="relative min-w-0 sm:w-60">
+          <div className="flex flex-col gap-3 @xl:flex-row @xl:flex-wrap @xl:items-end">
+            <div className="relative min-w-0 @xl:flex-1 @xl:basis-56">
               <LuSearch
                 className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-default-500"
                 aria-hidden="true"
@@ -278,7 +298,7 @@ export default function AttendanceSummary({
                 <span className="block text-xs font-medium">Dari</span>
                 <input
                   type="date"
-                  className="form-input form-input-sm min-w-0 sm:w-36!"
+                  className="form-input form-input-sm min-w-0 @xl:w-36!"
                   min={period.startDate}
                   max={to}
                   value={from}
@@ -289,7 +309,7 @@ export default function AttendanceSummary({
                 <span className="block text-xs font-medium">Sampai</span>
                 <input
                   type="date"
-                  className="form-input form-input-sm min-w-0 sm:w-36!"
+                  className="form-input form-input-sm min-w-0 @xl:w-36!"
                   min={from}
                   max={period.endDate}
                   value={to}
@@ -299,7 +319,7 @@ export default function AttendanceSummary({
             </div>
 
             <div
-              className="inline-flex w-fit items-center rounded-md border border-default-200 bg-default-100 p-0.5 sm:ms-auto"
+              className="inline-flex w-fit items-center rounded-md border border-default-200 bg-default-100 p-0.5"
               role="group"
               aria-label="Tampilan absensi"
             >
@@ -319,7 +339,7 @@ export default function AttendanceSummary({
               ))}
             </div>
           </div>
-          {overtimeMessage && (
+          {overtimeMessage && !selection && (
             <p role="status" className="text-sm text-success">
               {overtimeMessage}
             </p>
@@ -344,12 +364,22 @@ export default function AttendanceSummary({
               </span>
             ))}
             <span>– Belum tercatat</span>
+            <span className="inline-flex items-center gap-1.5">
+              <LuClock className="size-3.5 text-primary" aria-hidden="true" />
+              Lembur
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="rounded bg-primary/10 px-1 py-0.5 text-[10px] font-semibold text-primary">
+                LB
+              </span>
+              Lembur Biasa
+            </span>
             <span>Shift malam mengikuti tanggal masuk.</span>
             <span className="text-default-500 sm:ms-auto">Klik status untuk mengedit.</span>
           </div>
         )}
         <div
-          className="max-h-[65vh] overflow-auto"
+          className="max-h-[65vh] min-w-0 max-w-full overflow-auto"
           role="region"
           aria-label="Tabel rekap absensi"
           tabIndex={0}
@@ -362,7 +392,7 @@ export default function AttendanceSummary({
               <tr>
                 <th
                   scope="col"
-                  className="sticky start-0 z-10 min-w-40 max-w-52 whitespace-normal border-e border-default-200 bg-default-100 px-3.5 py-3 text-start font-medium"
+                  className="sticky start-0 z-10 min-w-32 max-w-48 whitespace-normal border-e border-default-200 bg-default-100 px-3 py-2.5 text-start font-semibold @xl:min-w-44"
                 >
                   Nama Karyawan
                 </th>
@@ -370,7 +400,7 @@ export default function AttendanceSummary({
                   <th
                     key={date}
                     scope="col"
-                    className={`px-3.5 py-3 font-medium ${isSunday ? 'bg-warning/20' : ''}`}
+                    className={`min-w-16 px-2 py-2.5 text-center text-xs font-semibold tabular-nums ${isSunday ? 'bg-warning/20' : ''}`}
                   >
                     {date.slice(8)}/{date.slice(5, 7)}
                     {isSunday && <span className="sr-only">, Minggu</span>}
@@ -389,7 +419,7 @@ export default function AttendanceSummary({
                   <tr key={id} className="group hover:bg-default-50">
                     <th
                       scope="row"
-                      className="sticky start-0 z-10 max-w-52 whitespace-normal break-words border-e border-default-200 bg-card px-3.5 py-2.5 text-start font-medium group-hover:bg-default-50"
+                      className="sticky start-0 z-10 max-w-48 whitespace-normal break-words border-e border-default-200 bg-card px-3 py-2.5 text-start font-medium group-hover:bg-default-50"
                     >
                       {employee.name}
                       {employee.position && (
@@ -403,35 +433,58 @@ export default function AttendanceSummary({
                       const indicator = dailyIndicatorEntries.find(
                         ([, indicator]) => indicator.status === status
                       );
-                      const hasCorrection =
-                        effectiveCorrections[attendanceDayKey(id, date)] !== undefined;
+                      const dayKey = attendanceDayKey(id, date);
+                      const dayOvertime = overtimeByDay.get(dayKey);
+                      const hasOvertime = dayOvertime?.some(entry => entry.type === 'L');
+                      const hasRegularOvertime = dayOvertime?.some(entry => entry.type === 'LB');
+                      const showRegularOvertimeAsStatus =
+                        hasRegularOvertime && (indicator?.[0] === 'H' || indicator?.[0] === 'L');
+                      const hasCorrection = effectiveCorrections[dayKey] !== undefined;
                       const duplicates = hasCorrection
                         ? undefined
                         : duplicatesByEmployee.get(id)?.get(date);
                       return (
                         <td
                           key={date}
-                          className={`px-3.5 py-3 text-center ${isSunday ? 'bg-warning/10' : ''}`}
+                          className={`px-1 py-1.5 text-center ${isSunday ? 'bg-warning/10' : ''}`}
                         >
                           {id ? (
                             <button
                               type="button"
-                              className="cursor-pointer rounded px-1 py-0.5 text-default-700 hover:bg-default-100 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+                              className="inline-flex min-h-8 max-w-20 cursor-pointer items-center gap-1 whitespace-normal break-words rounded px-1 text-xs leading-tight text-default-700 hover:bg-default-100 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
                               aria-haspopup="dialog"
-                              aria-label={`Edit absensi ${employee.name} pada ${date}, ${status || 'Belum tercatat'}`}
+                              aria-label={`Edit absensi ${employee.name} pada ${date}, ${status || 'Belum tercatat'}${hasOvertime ? ', ada lembur' : ''}${hasRegularOvertime ? ', ada lembur biasa' : ''}`}
                               onClick={event => {
                                 editButton.current = event.currentTarget;
                                 setSelection({ employeeId: id, employeeName: employee.name, date });
                               }}
                             >
-                              {indicator ? (
+                              {showRegularOvertimeAsStatus ? (
+                                <span className="inline-block rounded bg-primary/10 px-2 py-0.5 font-semibold text-primary">
+                                  LB
+                                </span>
+                              ) : indicator ? (
                                 <span
                                   className={`inline-block rounded px-2 py-0.5 font-semibold ${indicator[1].color}`}
                                 >
                                   {indicator[0]}
                                 </span>
                               ) : (
-                                status || '–'
+                                <span>{status || '–'}</span>
+                              )}
+                              {hasOvertime && (
+                                <LuClock
+                                  className="size-3.5 shrink-0 text-primary"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              {hasRegularOvertime && !showRegularOvertimeAsStatus && (
+                                <span
+                                  className="shrink-0 rounded bg-primary/10 px-1 py-0.5 text-[10px] font-semibold text-primary"
+                                  aria-hidden="true"
+                                >
+                                  LB
+                                </span>
                               )}
                             </button>
                           ) : (
@@ -443,7 +496,7 @@ export default function AttendanceSummary({
                             <button
                               key={type}
                               type="button"
-                              className="ms-1 inline-flex cursor-pointer rounded-full bg-warning/15 px-1.5 py-0.5 align-middle text-xs font-semibold text-warning hover:bg-warning/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning"
+                              className="mx-auto mb-0.5 block cursor-pointer rounded-full bg-warning/15 px-1.5 py-0.5 text-xs font-semibold text-warning hover:bg-warning/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning"
                               aria-haspopup="dialog"
                               aria-label={`Buka ${count} catatan duplikat ${type} untuk ${employee.name} pada ${date}`}
                               onClick={event => {
@@ -504,20 +557,7 @@ export default function AttendanceSummary({
             <p>Jumlah hari per karyawan dalam rentang yang dipilih.</p>
           </div>
         )}
-      </div>
-      {overtimeOpen && (
-        <AttendanceOvertimeDialog
-          period={period}
-          initialDate={dates[0] ?? period.startDate}
-          employees={periodEmployees}
-          entries={overtimeEntries}
-          onSaved={setOvertimeMessage}
-          onClose={() => {
-            setOvertimeOpen(false);
-            overtimeButton.current?.focus();
-          }}
-        />
-      )}
+      </section>
       {holidayOpen && (
         <AttendanceHolidayDialog
           period={period}
@@ -545,13 +585,41 @@ export default function AttendanceSummary({
           )}
           employeeRecords={records.filter(record => record.employeeId === selection.employeeId)}
           workDates={workDates}
+          overtimeMessage={overtimeMessage}
+          overtimeEntries={[
+            ...(overtimeByDay.get(attendanceDayKey(selection.employeeId, selection.date)) ?? []),
+          ].sort((a, b) => a.type.localeCompare(b.type))}
+          onInputOvertime={initialType => {
+            setOvertimeMessage('');
+            setOvertimeTarget({
+              date: selection.date,
+              employeeId: selection.employeeId,
+              initialType,
+            });
+          }}
           onClose={() => {
             setSelection(null);
+            setOvertimeMessage('');
             if (editButton.current?.isConnected) {
               editButton.current.focus();
             } else {
               searchInput.current?.focus();
             }
+          }}
+        />
+      )}
+      {overtimeTarget && (
+        <AttendanceOvertimeDialog
+          period={period}
+          initialDate={overtimeTarget.date}
+          fixedEmployeeId={overtimeTarget.employeeId}
+          initialType={overtimeTarget.initialType}
+          employees={periodEmployees}
+          entries={overtimeEntries}
+          onSaved={setOvertimeMessage}
+          onClose={() => {
+            setOvertimeTarget(null);
+            if (!overtimeTarget.employeeId) overtimeButton.current?.focus();
           }}
         />
       )}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { overtimeLabels, type AttendanceOvertime } from '../../periode-absensi/overtime';
 import { savePayrollDraft } from '../actions';
 import {
   calculatePayroll,
@@ -36,6 +37,8 @@ const columns = [
   'Komponen',
 ];
 
+const employeeNameOrder = new Intl.Collator('id', { sensitivity: 'base', numeric: true });
+
 function formatDuration(minutes: number) {
   if (!minutes) return '—';
   const hours = Math.floor(minutes / 60);
@@ -47,11 +50,13 @@ function formatDuration(minutes: number) {
 export default function PayrollDraft({
   periodId,
   employees,
+  overtimeEntries,
   initialConfig,
   initialVersion,
 }: {
   periodId: string;
   employees: PayrollEmployee[];
+  overtimeEntries: AttendanceOvertime[];
   initialConfig: PayrollConfig;
   initialVersion: number;
 }) {
@@ -78,8 +83,25 @@ export default function PayrollDraft({
   const gross = rows.reduce((total, row) => total + row.result.gross, 0);
   const net = rows.reduce((total, row) => total + row.result.net, 0);
   const query = search.trim().toLowerCase();
-  const visibleRows = rows.filter(({ employee }) =>
-    `${employee.name} ${employee.employeeId}`.toLowerCase().includes(query)
+  const visibleRows = rows
+    .filter(({ employee }) =>
+      `${employee.name} ${employee.employeeId}`.toLowerCase().includes(query)
+    )
+    .sort(
+      ({ employee: a }, { employee: b }) =>
+        employeeNameOrder.compare(a.name.trim() || a.employeeId, b.name.trim() || b.employeeId) ||
+        employeeNameOrder.compare(a.employeeId, b.employeeId)
+    );
+  const namesById = new Map(employees.map(({ employeeId, name }) => [employeeId, name]));
+  const sortedOvertime = [...overtimeEntries].sort(
+    (a, b) =>
+      employeeNameOrder.compare(
+        namesById.get(a.employeeId)?.trim() || a.employeeId,
+        namesById.get(b.employeeId)?.trim() || b.employeeId
+      ) ||
+      b.date.localeCompare(a.date) ||
+      employeeNameOrder.compare(a.employeeId, b.employeeId) ||
+      a.type.localeCompare(b.type)
   );
 
   function updateComponents(employeeId: string, components: PayrollComponents) {
@@ -114,8 +136,63 @@ export default function PayrollDraft({
 
   return (
     <>
+      <details className="card mb-5 min-w-0">
+        <summary className="cursor-pointer px-5 py-4 font-semibold text-heading">
+          Rincian Lembur ({overtimeEntries.length})
+        </summary>
+        {sortedOvertime.length ? (
+          <div
+            className="max-h-80 overflow-auto border-t border-default-200"
+            tabIndex={0}
+            role="region"
+            aria-label="Tabel rincian lembur"
+          >
+            <table className="w-full text-start text-sm">
+              <thead className="sticky top-0 bg-default-100">
+                <tr>
+                  <th scope="col" className="px-3 py-2 text-start">
+                    Tanggal
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-start">
+                    Pegawai
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-start">
+                    Jenis
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-end">
+                    Durasi
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-default-200">
+                {sortedOvertime.map(({ employeeId, date, type, minutes }) => (
+                  <tr key={JSON.stringify([employeeId, date, type])}>
+                    <td className="whitespace-nowrap px-3 py-2">
+                      {date.split('-').reverse().join('/')}
+                    </td>
+                    <td className="px-3 py-2">
+                      {namesById.get(employeeId) || employeeId}
+                      {namesById.get(employeeId) && (
+                        <span className="block text-xs text-default-500">{employeeId}</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2">{overtimeLabels[type]}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-end">
+                      {formatDuration(minutes)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="border-t border-default-200 px-5 py-3 text-sm text-default-600">
+            Belum ada catatan lembur untuk periode ini.
+          </p>
+        )}
+      </details>
       <form onSubmit={save} className="space-y-5">
-        <fieldset disabled={pending} className="space-y-5">
+        <fieldset disabled={pending} className="min-w-0 space-y-5">
           <section className="card" aria-labelledby="rates-heading">
             <div className="card-header flex-wrap gap-2">
               <h2 id="rates-heading" className="font-semibold text-heading">
@@ -196,7 +273,7 @@ export default function PayrollDraft({
               </p>
             )}
             <div
-              className="max-h-[65vh] overflow-auto"
+              className="max-h-[65vh] min-w-0 max-w-full overflow-auto"
               tabIndex={0}
               role="region"
               aria-label="Tabel draf payroll"
@@ -208,7 +285,7 @@ export default function PayrollDraft({
                       <th
                         key={column}
                         scope="col"
-                        className={`px-3 py-3 font-medium ${index === 0 ? 'sticky start-0 bg-default-100 text-start' : index < 5 ? 'whitespace-nowrap text-center' : 'min-w-28 text-end'}`}
+                        className={`px-3 py-3 font-medium ${index === 0 ? 'bg-default-100 text-start sm:sticky sm:start-0' : index < 5 ? 'whitespace-nowrap text-center' : 'min-w-28 text-end'}`}
                       >
                         {column}
                       </th>
@@ -223,7 +300,7 @@ export default function PayrollDraft({
                       <tr key={employeeId} className="whitespace-nowrap">
                         <th
                           scope="row"
-                          className="sticky start-0 z-10 min-w-40 max-w-52 whitespace-normal break-words bg-card px-3 py-3 text-start font-medium"
+                          className="min-w-40 max-w-52 whitespace-normal break-words bg-card px-3 py-3 text-start font-medium sm:sticky sm:start-0 sm:z-10"
                         >
                           {label}
                           {position && (

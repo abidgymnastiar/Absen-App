@@ -21,7 +21,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const employees = getPayrollEmployees(period, records, corrections, holidaySchedules, overtime);
 
   return (
-    <main>
+    <main className="min-w-0">
       <PageBreadcrumb title={`Payroll · ${period.name}`} subtitle="Payroll" />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-default-600">
@@ -32,10 +32,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             Kembali ke Payroll
           </Link>
           <Link
-            href={`/periode-absensi/${id}/ringkasan`}
+            href={`/periode-absensi/${id}/rekap`}
             className="btn btn-sm border border-default-200"
           >
-            Lihat Ringkasan Absensi
+            Lihat Rekap Absensi
           </Link>
         </div>
       </div>
@@ -44,6 +44,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           key={period.id}
           periodId={period.id}
           employees={employees}
+          overtimeEntries={overtime}
           initialConfig={(draft?.config as PayrollConfig | undefined) ?? defaultPayrollConfig}
           initialVersion={draft?.version ?? 0}
         />

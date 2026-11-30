@@ -43,17 +43,19 @@ export default function AttendanceSummaryCards({
   ];
 
   return (
-    <div className="mb-5 space-y-3">
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4">
+    <div className="@container mb-5 space-y-3">
+      <div className="grid grid-cols-2 gap-2.5 @xl:gap-3 @4xl:grid-cols-4">
         {summaries.map(({ label, value, icon: Icon, color }) => (
-          <div className="card" key={label}>
-            <div className="card-body flex items-center gap-3">
-              <div className={`btn size-12 ${color}`}>
-                <Icon className="size-6" aria-hidden="true" />
+          <div className="card h-full" key={label}>
+            <div className="flex min-w-0 flex-col gap-2 p-3 @xl:flex-row @xl:items-center @xl:gap-3 @xl:p-4">
+              <div className={`grid size-9 shrink-0 place-items-center rounded-lg ${color}`}>
+                <Icon className="size-5" aria-hidden="true" />
               </div>
               <dl className="flex flex-col">
-                <dt className="text-default-500">{label}</dt>
-                <dd className="order-first mb-1 font-semibold text-heading">{value}</dd>
+                <dt className="text-xs leading-snug text-default-600">{label}</dt>
+                <dd className="order-first text-xl font-semibold tabular-nums text-heading">
+                  {value.toLocaleString('id-ID')}
+                </dd>
               </dl>
             </div>
           </div>

@@ -68,7 +68,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       </div>
       <section aria-labelledby="period-summary-heading">
         <h2 id="period-summary-heading" className="mb-3 text-base font-semibold text-heading">
-          Ringkasan Periode
+          Rekap Periode
         </h2>
         <AttendanceSummaryCards
           employeeCount={employees.size}

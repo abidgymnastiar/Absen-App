@@ -7,12 +7,14 @@ function OvertimeEmployeeFields({
   id,
   name,
   entries,
+  initialType,
 }: {
   id: string;
   name: string;
   entries: AttendanceOvertime[];
+  initialType?: OvertimeType;
 }) {
-  const [type, setType] = useState<OvertimeType>(entries[0]?.type ?? 'L');
+  const [type, setType] = useState<OvertimeType>(initialType ?? entries[0]?.type ?? 'L');
   const entry = entries.find(entry => entry.type === type);
 
   return (
@@ -71,6 +73,8 @@ function OvertimeEmployeeFields({
 export default function AttendanceOvertimeDialog({
   period,
   initialDate,
+  fixedEmployeeId,
+  initialType,
   employees,
   entries,
   onClose,
@@ -78,13 +82,15 @@ export default function AttendanceOvertimeDialog({
 }: {
   period: Period;
   initialDate: string;
+  fixedEmployeeId?: string;
+  initialType?: OvertimeType;
   employees: [string, { name: string }][];
   entries: AttendanceOvertime[];
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [selected, setSelected] = useState(new Set<string>());
+  const [selected, setSelected] = useState(() => new Set(fixedEmployeeId ? [fixedEmployeeId] : []));
   const [search, setSearch] = useState('');
   const [date, setDate] = useState(initialDate);
   const [pending, setPending] = useState(false);
@@ -158,47 +164,51 @@ export default function AttendanceOvertimeDialog({
         </h2>
         <fieldset
           disabled={pending}
-          className="grid min-w-0 gap-5 p-5 text-sm lg:grid-cols-[16rem_minmax(0,1fr)]"
+          className={`grid min-w-0 gap-5 p-5 text-sm ${fixedEmployeeId ? '' : 'lg:grid-cols-[16rem_minmax(0,1fr)]'}`}
         >
-          <fieldset className="min-w-0 space-y-2">
-            <legend className="font-medium">Pilih pegawai ({selected.size} dipilih)</legend>
-            <input
-              type="search"
-              className="form-input"
-              aria-label="Cari nama atau ID pegawai"
-              placeholder="Cari nama atau ID pegawai"
-              value={search}
-              onChange={event => setSearch(event.target.value)}
-            />
-            <div className="max-h-44 divide-y divide-default-200 overflow-y-auto rounded border border-default-200 lg:max-h-[45dvh]">
-              {visibleEmployees.map(([id, employee]) => (
-                <label key={id} className="flex cursor-pointer items-center gap-3 px-3 py-2">
-                  <input
-                    type="checkbox"
-                    className="form-checkbox shrink-0"
-                    checked={selected.has(id)}
-                    onChange={event => {
-                      const checked = event.target.checked;
-                      setSelected(previous => {
-                        const next = new Set(previous);
-                        if (checked) next.add(id);
-                        else next.delete(id);
-                        return next;
-                      });
-                    }}
-                  />
-                  <span className="min-w-0 break-words">
-                    <span className="block font-medium">{employee.name || id}</span>
-                    {employee.name && <span className="text-xs text-default-500">{id}</span>}
-                  </span>
-                </label>
-              ))}
-              {visibleEmployees.length === 0 && (
-                <p className="px-3 py-2 text-default-600">Pegawai tidak ditemukan.</p>
-              )}
-            </div>
-          </fieldset>
-          <div className="min-w-0 space-y-3 lg:border-s lg:border-default-200 lg:ps-5">
+          {!fixedEmployeeId && (
+            <fieldset className="min-w-0 space-y-2">
+              <legend className="font-medium">Pilih pegawai ({selected.size} dipilih)</legend>
+              <input
+                type="search"
+                className="form-input"
+                aria-label="Cari nama atau ID pegawai"
+                placeholder="Cari nama atau ID pegawai"
+                value={search}
+                onChange={event => setSearch(event.target.value)}
+              />
+              <div className="max-h-44 divide-y divide-default-200 overflow-y-auto rounded border border-default-200 lg:max-h-[45dvh]">
+                {visibleEmployees.map(([id, employee]) => (
+                  <label key={id} className="flex cursor-pointer items-center gap-3 px-3 py-2">
+                    <input
+                      type="checkbox"
+                      className="form-checkbox shrink-0"
+                      checked={selected.has(id)}
+                      onChange={event => {
+                        const checked = event.target.checked;
+                        setSelected(previous => {
+                          const next = new Set(previous);
+                          if (checked) next.add(id);
+                          else next.delete(id);
+                          return next;
+                        });
+                      }}
+                    />
+                    <span className="min-w-0 break-words">
+                      <span className="block font-medium">{employee.name || id}</span>
+                      {employee.name && <span className="text-xs text-default-500">{id}</span>}
+                    </span>
+                  </label>
+                ))}
+                {visibleEmployees.length === 0 && (
+                  <p className="px-3 py-2 text-default-600">Pegawai tidak ditemukan.</p>
+                )}
+              </div>
+            </fieldset>
+          )}
+          <div
+            className={`min-w-0 space-y-3 ${fixedEmployeeId ? '' : 'lg:border-s lg:border-default-200 lg:ps-5'}`}
+          >
             <label className="block max-w-48 space-y-1">
               <span className="font-medium">Tanggal lembur</span>
               <input
@@ -208,6 +218,7 @@ export default function AttendanceOvertimeDialog({
                 value={date}
                 min={period.startDate}
                 max={period.endDate}
+                readOnly={Boolean(fixedEmployeeId)}
                 onChange={event => setDate(event.target.value)}
               />
             </label>
@@ -221,6 +232,7 @@ export default function AttendanceOvertimeDialog({
                     id={id}
                     name={employee.name || id}
                     entries={entriesByEmployee.get(id) ?? []}
+                    initialType={initialType}
                   />
                 ))}
               </div>
