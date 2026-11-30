@@ -24,7 +24,8 @@ export async function exportAttendance(
   periodName: string,
   dates: string[],
   employees: [string, EmployeeAttendance][],
-  corrections: Record<string, AttendanceStatus>
+  corrections: Record<string, AttendanceStatus>,
+  overtimeStatuses: ReadonlyMap<string, 'H' | 'LB'>
 ) {
   const { Workbook } = await import('exceljs');
   const workbook = new Workbook();
@@ -103,7 +104,8 @@ export async function exportAttendance(
     const effective: string[] = [];
     dates.forEach((date, dateIndex) => {
       const automatic = automaticCode(employee.automaticDays.get(date));
-      const manual = corrections[attendanceDayKey(id, date)];
+      const key = attendanceDayKey(id, date);
+      const manual = overtimeStatuses.get(key) ?? corrections[key];
       effective.push(manual ?? automatic);
       for (const [targetRow, status] of [
         [row, automatic],

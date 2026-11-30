@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { LuArrowLeft, LuCalendarDays, LuList, LuPencil, LuPlus, LuTrash2 } from 'react-icons/lu';
 import { deleteAttendanceOvertime, saveAttendance, saveAttendanceCorrection } from '../../actions';
-import { overtimeLabels, type AttendanceOvertime, type OvertimeType } from '../../overtime';
+import {
+  formatOvertimeDuration,
+  overtimeLabels,
+  type AttendanceOvertime,
+  type OvertimeType,
+} from '../../overtime';
 import {
   attendanceShifts,
   dailyIndicatorEntries,
@@ -11,15 +16,12 @@ import {
   type AttendanceStatus,
 } from '../attendanceData';
 import AttendanceFields from '../AttendanceFields';
+import { useDialogBackdropDismiss } from './useDialogBackdropDismiss';
 
 const formatWorkDate = new Intl.DateTimeFormat('id-ID', {
   dateStyle: 'long',
   timeZone: 'UTC',
 });
-
-function formatOvertimeDuration(minutes: number) {
-  return `${Math.floor(minutes / 60)} jam ${minutes % 60} menit`;
-}
 
 export default function AttendanceDayDialog({
   periodId,
@@ -59,6 +61,7 @@ export default function AttendanceDayDialog({
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const backdropDismiss = useDialogBackdropDismiss(pending);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [overtimeToDelete, setOvertimeToDelete] = useState<OvertimeType | null>(null);
@@ -185,6 +188,7 @@ export default function AttendanceDayDialog({
   return (
     <>
       <dialog
+        {...backdropDismiss}
         ref={dialog}
         className="fixed inset-0 m-auto max-h-[90dvh] w-11/12 max-w-2xl overflow-y-auto rounded-lg bg-card text-default-800 backdrop:bg-black/50"
         aria-labelledby="attendance-day-title"
@@ -331,6 +335,9 @@ export default function AttendanceDayDialog({
               <>
                 <div className="space-y-2 border-b border-default-200 px-5 py-3">
                   <p className="text-sm font-medium">Status harian</p>
+                  {!regularOvertime && overtimeEntries.some(entry => entry.type === 'L') && (
+                    <p className="text-sm text-success">Hadir otomatis dari catatan lembur.</p>
+                  )}
                   {overtimeMessage && (
                     <p role="status" className="text-sm text-success">
                       {overtimeMessage}
@@ -629,6 +636,7 @@ export default function AttendanceDayDialog({
         )}
       </dialog>
       <dialog
+        {...backdropDismiss}
         ref={deleteDialog}
         role="alertdialog"
         aria-labelledby="delete-overtime-title"

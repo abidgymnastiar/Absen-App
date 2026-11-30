@@ -3,6 +3,7 @@ import { LuSearch } from 'react-icons/lu';
 import { saveAttendanceHolidays } from '../../actions';
 import type { Period } from '../../periods';
 import { importAttendanceHolidays, weekdays } from './importAttendanceHolidays';
+import { useDialogBackdropDismiss } from './useDialogBackdropDismiss';
 
 export default function AttendanceHolidayDialog({
   period,
@@ -25,6 +26,7 @@ export default function AttendanceHolidayDialog({
   const [importResult, setImportResult] = useState<{ count: number; issues: string[] }>();
   const [error, setError] = useState('');
   const busy = pending || importing;
+  const backdropDismiss = useDialogBackdropDismiss(busy);
   const selected = [...changes].map(([employeeId, weekday]) => ({ employeeId, weekday }));
   const query = search.trim().toLowerCase();
   const visibleEmployees = employees.filter(([id, employee]) =>
@@ -75,6 +77,7 @@ export default function AttendanceHolidayDialog({
 
   return (
     <dialog
+      {...backdropDismiss}
       ref={dialog}
       aria-labelledby="attendance-holiday-title"
       className="fixed inset-0 m-auto max-h-[90dvh] w-11/12 max-w-2xl overflow-y-auto rounded-lg bg-card text-default-800 backdrop:bg-black/50"

@@ -6,7 +6,7 @@ import {
   type AttendanceHolidaySchedule,
   type AttendanceStatus,
 } from '../periode-absensi/[id]/attendanceData';
-import type { AttendanceOvertime } from '../periode-absensi/overtime';
+import { getOvertimeDayStatuses, type AttendanceOvertime } from '../periode-absensi/overtime';
 import type { Period } from '../periode-absensi/periods';
 
 export const rateFields = [
@@ -116,12 +116,14 @@ export function getPayrollEmployees(
     date !== '' && date >= period.startDate && date <= period.endDate;
   const { byEmployee: scans } = getAttendanceScans(records);
   const weekdays = new Map(schedules.map(({ employeeId, weekday }) => [employeeId, weekday]));
+  const overtimeStatuses = getOvertimeDayStatuses(overtime);
   for (const employee of roster.values()) {
     for (const [date, scan] of scans.get(employee.employeeId) ?? []) {
       if (
         inPeriod(date) &&
         scan.masuk &&
         scan.keluar &&
+        overtimeStatuses.get(attendanceDayKey(employee.employeeId, date)) === undefined &&
         corrections[attendanceDayKey(employee.employeeId, date)] === undefined &&
         !isScheduledHoliday(date, weekdays.get(employee.employeeId))
       ) {
@@ -130,6 +132,12 @@ export function getPayrollEmployees(
     }
   }
   for (const [key, status] of Object.entries(corrections)) {
+    if (status !== 'H' || overtimeStatuses.has(key)) continue;
+    const [employeeId, date] = JSON.parse(key) as [string, string];
+    const employee = roster.get(employeeId);
+    if (employee && inPeriod(date)) employee.workDays++;
+  }
+  for (const [key, status] of overtimeStatuses) {
     if (status !== 'H') continue;
     const [employeeId, date] = JSON.parse(key) as [string, string];
     const employee = roster.get(employeeId);

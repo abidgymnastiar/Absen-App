@@ -2,17 +2,20 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { saveAttendanceOvertime } from '../../actions';
 import { overtimeLabels, type AttendanceOvertime, type OvertimeType } from '../../overtime';
 import type { Period } from '../../periods';
+import { useDialogBackdropDismiss } from './useDialogBackdropDismiss';
 
 function OvertimeEmployeeFields({
   id,
   name,
   entries,
   initialType,
+  isLatest,
 }: {
   id: string;
   name: string;
   entries: AttendanceOvertime[];
   initialType?: OvertimeType;
+  isLatest: boolean;
 }) {
   const [type, setType] = useState<OvertimeType>(initialType ?? entries[0]?.type ?? 'L');
   const entry = entries.find(entry => entry.type === type);
@@ -20,7 +23,14 @@ function OvertimeEmployeeFields({
   return (
     <fieldset className="grid items-end gap-2 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] sm:gap-3">
       <legend className="sr-only">{name}</legend>
-      <div className="min-w-0 self-center break-words font-medium">{name}</div>
+      <div className="min-w-0 self-center break-words font-medium">
+        <span>{name}</span>
+        {isLatest && (
+          <span className="ms-2 inline-block rounded bg-primary/10 px-1.5 py-0.5 text-xs text-primary">
+            Terakhir dipilih
+          </span>
+        )}
+      </div>
       <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2">
         <label className="min-w-0 space-y-1">
           <span>Jenis</span>
@@ -39,11 +49,11 @@ function OvertimeEmployeeFields({
           <input
             key={type}
             name={`hours-${id}`}
-            type="number"
+            type="text"
             inputMode="numeric"
             className="form-input form-input-sm min-w-0 px-2"
-            min={0}
-            max={24}
+            pattern="(?:[01]?[0-9]|2[0-4])"
+            title="Isi jam dengan angka 0 sampai 24"
             defaultValue={entry ? Math.floor(entry.minutes / 60) : ''}
           />
         </label>
@@ -52,11 +62,11 @@ function OvertimeEmployeeFields({
           <input
             key={type}
             name={`minutes-${id}`}
-            type="number"
+            type="text"
             inputMode="numeric"
             className="form-input form-input-sm min-w-0 px-2"
-            min={0}
-            max={59}
+            pattern="[0-5]?[0-9]"
+            title="Isi menit dengan angka 0 sampai 59"
             defaultValue={entry ? entry.minutes % 60 : ''}
           />
         </label>
@@ -94,12 +104,18 @@ export default function AttendanceOvertimeDialog({
   const [search, setSearch] = useState('');
   const [date, setDate] = useState(initialDate);
   const [pending, setPending] = useState(false);
+  const backdropDismiss = useDialogBackdropDismiss(pending);
   const [error, setError] = useState('');
   const query = search.trim().toLowerCase();
   const visibleEmployees = employees.filter(([id, employee]) =>
     `${employee.name} ${id}`.toLowerCase().includes(query)
   );
-  const selectedEmployees = employees.filter(([id]) => selected.has(id));
+  const employeesById = new Map(employees);
+  const selectedEmployees = [...selected].flatMap(id => {
+    const employee = employeesById.get(id);
+    return employee ? [[id, employee] as const] : [];
+  });
+  const latestSelectedId = selectedEmployees.at(-1)?.[0];
   const entriesByEmployee = new Map<string, AttendanceOvertime[]>();
   for (const entry of entries) {
     if (entry.date !== date) continue;
@@ -147,6 +163,7 @@ export default function AttendanceOvertimeDialog({
 
   return (
     <dialog
+      {...backdropDismiss}
       ref={dialog}
       aria-labelledby="attendance-overtime-title"
       className="fixed inset-0 m-auto max-h-[90dvh] w-11/12 max-w-5xl overflow-y-auto rounded-lg bg-card text-default-800 backdrop:bg-black/50"
@@ -233,6 +250,7 @@ export default function AttendanceOvertimeDialog({
                     name={employee.name || id}
                     entries={entriesByEmployee.get(id) ?? []}
                     initialType={initialType}
+                    isLatest={!fixedEmployeeId && id === latestSelectedId}
                   />
                 ))}
               </div>

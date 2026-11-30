@@ -18,7 +18,13 @@ import {
 import AttendanceDayDialog from './AttendanceDayDialog';
 import AttendanceHolidayDialog from './AttendanceHolidayDialog';
 import AttendanceOvertimeDialog from './AttendanceOvertimeDialog';
-import type { AttendanceOvertime, OvertimeType } from '../../overtime';
+import {
+  formatOvertimeDuration,
+  getOvertimeDayStatuses,
+  overtimeLabels,
+  type AttendanceOvertime,
+  type OvertimeType,
+} from '../../overtime';
 import { exportAttendance } from './exportAttendance';
 
 const recapColumns = [
@@ -38,6 +44,11 @@ const recapColumns = [
 ] as const;
 
 const employeeNameOrder = new Intl.Collator('id', { sensitivity: 'base', numeric: true });
+const overtimeColumns = [
+  { key: 'L', label: overtimeLabels.L },
+  { key: 'LB', label: overtimeLabels.LB },
+  { key: 'total', label: 'Total Lembur' },
+] as const;
 
 type DaySelection = {
   employeeId: string;
@@ -185,26 +196,41 @@ export default function AttendanceSummary({
     `${id} ${employee.name}`.toLowerCase().includes(query.trim().toLowerCase())
   );
 
-  const presentEmployees = [...roster.values()].filter(employee =>
-    [...employee.days.values()].includes('Hadir')
-  );
-
   const visibleDates = showDaily
     ? dates.map(date => ({ date, isSunday: new Date(date).getUTCDay() === 0 }))
     : [];
   const overtimeByDay = new Map<string, AttendanceOvertime[]>();
+  const overtimeStatuses = getOvertimeDayStatuses(overtimeEntries);
+  const overtimeTotalsByEmployee = new Map<string, Record<OvertimeType | 'total', number>>();
   for (const entry of overtimeEntries) {
     const key = attendanceDayKey(entry.employeeId, entry.date);
     const entries = overtimeByDay.get(key) ?? [];
     entries.push(entry);
     overtimeByDay.set(key, entries);
+    if (dateSet.has(entry.date)) {
+      const totals = overtimeTotalsByEmployee.get(entry.employeeId) ?? { L: 0, LB: 0, total: 0 };
+      totals[entry.type] += entry.minutes;
+      totals.total += entry.minutes;
+      overtimeTotalsByEmployee.set(entry.employeeId, totals);
+    }
   }
+  for (const [key, status] of overtimeStatuses) {
+    if (status !== 'H') continue;
+    const [employeeId, date] = JSON.parse(key) as [string, string];
+    if (dateSet.has(date)) roster.get(employeeId)?.days.set(date, dailyIndicators.H.status);
+  }
+  const presentEmployees = [...roster].filter(([id, employee]) =>
+    [...employee.days].some(
+      ([date, status]) =>
+        status === 'Hadir' && overtimeStatuses.get(attendanceDayKey(id, date)) !== 'LB'
+    )
+  );
 
   async function downloadExcel() {
     setExporting(true);
     setExportError('');
     try {
-      await exportAttendance(period.name, dates, employees, effectiveCorrections);
+      await exportAttendance(period.name, dates, employees, effectiveCorrections, overtimeStatuses);
     } catch {
       setExportError('Rekap Excel gagal diunduh. Coba lagi.');
     } finally {
@@ -411,6 +437,11 @@ export default function AttendanceSummary({
                     {label}
                   </th>
                 ))}
+                {overtimeColumns.map(({ key, label }) => (
+                  <th key={key} scope="col" className="px-3.5 py-3 font-medium">
+                    {label}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-default-200 text-default-800">
@@ -436,13 +467,12 @@ export default function AttendanceSummary({
                       const dayKey = attendanceDayKey(id, date);
                       const dayOvertime = overtimeByDay.get(dayKey);
                       const hasOvertime = dayOvertime?.some(entry => entry.type === 'L');
-                      const hasRegularOvertime = dayOvertime?.some(entry => entry.type === 'LB');
-                      const showRegularOvertimeAsStatus =
-                        hasRegularOvertime && (indicator?.[0] === 'H' || indicator?.[0] === 'L');
+                      const hasRegularOvertime = overtimeStatuses.get(dayKey) === 'LB';
                       const hasCorrection = effectiveCorrections[dayKey] !== undefined;
-                      const duplicates = hasCorrection
-                        ? undefined
-                        : duplicatesByEmployee.get(id)?.get(date);
+                      const duplicates =
+                        hasCorrection || hasRegularOvertime
+                          ? undefined
+                          : duplicatesByEmployee.get(id)?.get(date);
                       return (
                         <td
                           key={date}
@@ -453,13 +483,13 @@ export default function AttendanceSummary({
                               type="button"
                               className="inline-flex min-h-8 max-w-20 cursor-pointer items-center gap-1 whitespace-normal break-words rounded px-1 text-xs leading-tight text-default-700 hover:bg-default-100 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
                               aria-haspopup="dialog"
-                              aria-label={`Edit absensi ${employee.name} pada ${date}, ${status || 'Belum tercatat'}${hasOvertime ? ', ada lembur' : ''}${hasRegularOvertime ? ', ada lembur biasa' : ''}`}
+                              aria-label={`Edit absensi ${employee.name} pada ${date}, ${hasRegularOvertime ? overtimeLabels.LB : `${status || 'Belum tercatat'}${hasOvertime ? ', ada lembur' : ''}`}`}
                               onClick={event => {
                                 editButton.current = event.currentTarget;
                                 setSelection({ employeeId: id, employeeName: employee.name, date });
                               }}
                             >
-                              {showRegularOvertimeAsStatus ? (
+                              {hasRegularOvertime ? (
                                 <span className="inline-block rounded bg-primary/10 px-2 py-0.5 font-semibold text-primary">
                                   LB
                                 </span>
@@ -472,19 +502,11 @@ export default function AttendanceSummary({
                               ) : (
                                 <span>{status || '–'}</span>
                               )}
-                              {hasOvertime && (
+                              {hasOvertime && !hasRegularOvertime && (
                                 <LuClock
                                   className="size-3.5 shrink-0 text-primary"
                                   aria-hidden="true"
                                 />
-                              )}
-                              {hasRegularOvertime && !showRegularOvertimeAsStatus && (
-                                <span
-                                  className="shrink-0 rounded bg-primary/10 px-1 py-0.5 text-[10px] font-semibold text-primary"
-                                  aria-hidden="true"
-                                >
-                                  LB
-                                </span>
                               )}
                             </button>
                           ) : (
@@ -518,10 +540,15 @@ export default function AttendanceSummary({
                       );
                     })}
                     {recapColumns.map(({ label, statuses, color }) => {
-                      const count = [...employee.days.values()].filter(status =>
-                        statuses.some(
-                          value => value === status || value === status.trim().toLowerCase()
-                        )
+                      const count = [...employee.days].filter(
+                        ([date, status]) =>
+                          !(
+                            status === 'Hadir' &&
+                            overtimeStatuses.get(attendanceDayKey(id, date)) === 'LB'
+                          ) &&
+                          statuses.some(
+                            value => value === status || value === status.trim().toLowerCase()
+                          )
                       ).length;
                       return (
                         <td key={label} className="px-3.5 py-2.5 text-center tabular-nums">
@@ -533,12 +560,23 @@ export default function AttendanceSummary({
                         </td>
                       );
                     })}
+                    {overtimeColumns.map(({ key }) => {
+                      const minutes = overtimeTotalsByEmployee.get(id)?.[key] ?? 0;
+                      return (
+                        <td
+                          key={key}
+                          className={`px-3.5 py-2.5 text-center tabular-nums ${minutes ? (key === 'total' ? 'font-semibold text-heading' : '') : 'text-default-500'}`}
+                        >
+                          {minutes ? formatOvertimeDuration(minutes) : '0 jam'}
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))}
               {(dates.length === 0 || employees.length === 0) && (
                 <tr>
                   <td
-                    colSpan={visibleDates.length + recapColumns.length + 1}
+                    colSpan={visibleDates.length + recapColumns.length + overtimeColumns.length + 1}
                     className="p-5 text-center text-default-500"
                   >
                     {dates.length === 0
@@ -554,7 +592,7 @@ export default function AttendanceSummary({
         </div>
         {!showDaily && (
           <div className="card-footer py-2 text-sm text-default-500">
-            <p>Jumlah hari per karyawan dalam rentang yang dipilih.</p>
+            <p>Jumlah hari dan durasi lembur per karyawan dalam rentang yang dipilih.</p>
           </div>
         )}
       </section>

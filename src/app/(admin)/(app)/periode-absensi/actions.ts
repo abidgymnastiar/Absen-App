@@ -308,4 +308,5 @@ export async function saveAttendanceOvertime(
     ON DUPLICATE KEY UPDATE minutes = VALUES(minutes)
   `;
   revalidatePath('/periode-absensi', 'layout');
+  revalidatePath(`/payroll/${dataGroupId}`);
 }
