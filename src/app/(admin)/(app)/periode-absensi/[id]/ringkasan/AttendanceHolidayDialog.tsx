@@ -2,8 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { LuSearch } from 'react-icons/lu';
 import { saveAttendanceHolidays } from '../../actions';
 import type { Period } from '../../periods';
-
-const weekdays = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+import { importAttendanceHolidays, weekdays } from './importAttendanceHolidays';
 
 export default function AttendanceHolidayDialog({
   period,
@@ -22,7 +21,10 @@ export default function AttendanceHolidayDialog({
   const [changes, setChanges] = useState(new Map<string, number | null>());
   const [search, setSearch] = useState('');
   const [pending, setPending] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState<{ count: number; issues: string[] }>();
   const [error, setError] = useState('');
+  const busy = pending || importing;
   const selected = [...changes].map(([employeeId, weekday]) => ({ employeeId, weekday }));
   const query = search.trim().toLowerCase();
   const visibleEmployees = employees.filter(([id, employee]) =>
@@ -33,9 +35,32 @@ export default function AttendanceHolidayDialog({
     dialog.current?.showModal();
   }, []);
 
+  async function importFile(file: File) {
+    setImporting(true);
+    setImportResult(undefined);
+    setError('');
+    try {
+      const { schedules, issues } = await importAttendanceHolidays(file, employees);
+      setChanges(current => {
+        const next = new Map(current);
+        for (const [id, weekday] of schedules) {
+          if (weekday === holidayByEmployee.get(id)) next.delete(id);
+          else next.set(id, weekday);
+        }
+        return next;
+      });
+      setSearch('');
+      setImportResult({ count: schedules.size, issues });
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'File Excel gagal dibaca.');
+    } finally {
+      setImporting(false);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending || !selected.length) return;
+    if (busy || !selected.length) return;
     setPending(true);
     setError('');
     try {
@@ -55,7 +80,7 @@ export default function AttendanceHolidayDialog({
       className="fixed inset-0 m-auto max-h-[90dvh] w-11/12 max-w-2xl overflow-y-auto rounded-lg bg-card text-default-800 backdrop:bg-black/50"
       onClose={onClose}
       onCancel={event => {
-        if (pending) event.preventDefault();
+        if (busy) event.preventDefault();
       }}
     >
       <form onSubmit={submit}>
@@ -69,6 +94,46 @@ export default function AttendanceHolidayDialog({
           <p className="text-sm text-default-600">
             Hari yang dipilih berlaku setiap minggu dalam periode ini.
           </p>
+          <label className="block space-y-1 text-sm">
+            <span className="block font-medium">Impor jadwal libur dari Excel</span>
+            <input
+              type="file"
+              accept=".xlsx,.xls"
+              className="form-input form-input-sm"
+              disabled={busy}
+              onChange={event => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = '';
+                if (file) void importFile(file);
+              }}
+            />
+          </label>
+          {importing && (
+            <p role="status" className="text-sm">
+              Membaca file Excel…
+            </p>
+          )}
+          {importResult && (
+            <div className="space-y-1 text-sm">
+              <p role="status">
+                {importResult.count
+                  ? `Jadwal Excel diterapkan di form untuk ${importResult.count} karyawan. Periksa sebelum menyimpan.`
+                  : 'Tidak ada jadwal dari Excel yang dapat diterapkan.'}
+              </p>
+              {importResult.issues.length > 0 && (
+                <details>
+                  <summary className="cursor-pointer">
+                    Masalah impor ({importResult.issues.length})
+                  </summary>
+                  <ul className="max-h-32 list-disc overflow-auto ps-5">
+                    {importResult.issues.map(issue => (
+                      <li key={issue}>{issue}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
+          )}
           <div className="relative">
             <LuSearch
               className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-default-500"
@@ -110,7 +175,7 @@ export default function AttendanceHolidayDialog({
                     aria-label={`Hari libur untuk ${name}`}
                     className="form-input form-input-sm min-w-0 w-full"
                     value={weekday ?? ''}
-                    disabled={pending}
+                    disabled={busy}
                     onChange={event => {
                       const value = event.target.value;
                       const nextWeekday = value === '' ? null : Number(value);
@@ -148,7 +213,7 @@ export default function AttendanceHolidayDialog({
           <button
             type="button"
             className="btn btn-sm border border-default-200"
-            disabled={pending}
+            disabled={busy}
             onClick={() => dialog.current?.close()}
           >
             Batal
@@ -156,7 +221,7 @@ export default function AttendanceHolidayDialog({
           <button
             type="submit"
             className="btn btn-sm bg-primary text-white"
-            disabled={pending || !selected.length}
+            disabled={busy || !selected.length}
           >
             {pending
               ? 'Menyimpan…'
