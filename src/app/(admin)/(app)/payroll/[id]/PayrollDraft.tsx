@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { overtimeLabels, type AttendanceOvertime } from '../../periode-absensi/overtime';
 import PayTypeFilters from '../../periode-absensi/PayTypeFilters';
@@ -99,6 +100,7 @@ export default function PayrollDraft({
   const [error, setError] = useState('');
 
   const monthlyView = payTypeFilter === 'BULANAN';
+  const dailyView = payTypeFilter === 'HARIAN';
   const amountColumns = monthlyView ? monthlyPayColumns : payColumns;
   const columns = [
     'Pegawai',
@@ -127,6 +129,8 @@ export default function PayrollDraft({
     };
   });
   const selected = rows.find(({ employee }) => employee.employeeId === activeEmployee);
+  const payTypeCounts = { ALL: rows.length, HARIAN: 0, BULANAN: 0, UNASSIGNED: 0 };
+  for (const { payType } of rows) payTypeCounts[payType ?? 'UNASSIGNED']++;
   const groupedRows = rows.filter(
     ({ payType }) => payTypeFilter === 'ALL' || (payType ?? 'UNASSIGNED') === payTypeFilter
   );
@@ -323,13 +327,13 @@ export default function PayrollDraft({
             <div className="card-header flex-wrap gap-3">
               <div>
                 <h2 id="payroll-detail-heading" className="font-semibold text-heading">
-                  Draf Payroll
+                  Draf Gaji
                 </h2>
                 <p className="text-sm text-default-500">
                   {groupedRows.length} pegawai ·{' '}
                   {monthlyView
                     ? 'Subtotal Gaji sudah dikurangi potongan absensi.'
-                    : 'Isi tunjangan, insentif, dan potongan manual dalam rupiah.'}
+                    : 'Pilih Atur Komponen untuk mengisi tunjangan dalam rupiah.'}
                 </p>
               </div>
               <input
@@ -342,17 +346,37 @@ export default function PayrollDraft({
               />
             </div>
             <div className="px-5 py-3">
-              <PayTypeFilters value={payTypeFilter} onChange={setPayTypeFilter} />
+              <PayTypeFilters
+                value={payTypeFilter}
+                onChange={setPayTypeFilter}
+                counts={payTypeCounts}
+              />
             </div>
-            <div className="flex flex-wrap gap-x-6 gap-y-2 border-b border-default-200 px-5 py-3 text-sm">
-              <p>
-                Total kotor <strong className="ms-1">{rupiah.format(gross)}</strong>
-              </p>
-              <p>
-                {monthlyView ? 'Total subtotal gaji' : 'Total diterima'}{' '}
-                <strong className="ms-1">{rupiah.format(totalAfterDeductions)}</strong>
-              </p>
-            </div>
+            {payTypeCounts.UNASSIGNED > 0 && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-warning/10 px-5 py-3 text-sm">
+                <p>{payTypeCounts.UNASSIGNED} pegawai perlu ditetapkan sebagai Harian atau Bulanan.</p>
+                <Link
+                  href={`/periode-absensi/${periodId}/rekap?pengupahan=atur`}
+                  className="font-medium underline"
+                >
+                  Atur Jenis Pengupahan
+                </Link>
+              </div>
+            )}
+            <dl className="grid gap-3 border-b border-default-200 px-5 py-3 sm:grid-cols-2">
+              <div className="rounded-lg bg-default-100 px-4 py-3">
+                <dt className="text-sm text-default-600">Total kotor</dt>
+                <dd className="mt-1 font-semibold tabular-nums">{rupiah.format(gross)}</dd>
+              </div>
+              <div className="rounded-lg bg-default-100 px-4 py-3">
+                <dt className="text-sm text-default-600">
+                  {monthlyView ? 'Total subtotal gaji' : 'Total diterima'}
+                </dt>
+                <dd className="mt-1 font-semibold tabular-nums">
+                  {rupiah.format(totalAfterDeductions)}
+                </dd>
+              </div>
+            </dl>
             {missingMonthlyBase && (
               <p className="bg-warning/10 px-5 py-3 text-sm">
                 Ada pegawai bulanan dengan gaji pokok Rp0. Isi Gaji pokok bulanan di Tarif Payroll.
@@ -434,7 +458,7 @@ export default function PayrollDraft({
                               setActiveEmployee(employeeId);
                             }}
                           >
-                            Atur
+                            Atur Komponen
                           </button>
                         </td>
                       </tr>
@@ -448,13 +472,34 @@ export default function PayrollDraft({
                     </tr>
                   )}
                 </tbody>
-                {monthlyView && visibleRows.length > 0 && (
+                {(monthlyView || dailyView) && visibleRows.length > 0 && (
                   <tfoot className="border-t border-default-200 bg-default-100 font-semibold">
                     <tr>
-                      <th scope="row" colSpan={4} className="px-3 py-3 text-start">
+                      <th
+                        scope="row"
+                        colSpan={monthlyView ? 4 : 2}
+                        className="px-3 py-3 text-start"
+                      >
                         Total hasil tampil
                       </th>
-                      {monthlyPayColumns.map(({ key }) => (
+                      {dailyView && (
+                        <>
+                          <td className="px-3 py-3 text-center tabular-nums">
+                            {visibleRows.reduce((sum, { employee }) => sum + employee.workDays, 0)}
+                          </td>
+                          {(['minutesL', 'minutesLB'] as const).map(key => (
+                            <td
+                              key={key}
+                              className="whitespace-nowrap px-3 py-3 text-center tabular-nums"
+                            >
+                              {formatDuration(
+                                visibleRows.reduce((sum, { employee }) => sum + employee[key], 0)
+                              )}
+                            </td>
+                          ))}
+                        </>
+                      )}
+                      {amountColumns.map(({ key }) => (
                         <td key={key} className="whitespace-nowrap px-3 py-3 text-end tabular-nums">
                           {key === 'dailyWage' || key === 'dailyAllowance'
                             ? '–'

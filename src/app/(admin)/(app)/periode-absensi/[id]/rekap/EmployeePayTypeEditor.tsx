@@ -1,8 +1,15 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { saveEmployeePayTypes } from '../../actions';
-import { getEmployeePayType, payTypeLabels, type EmployeePayTypes } from '../../payTypes';
+import PayTypeFilters from '../../PayTypeFilters';
+import {
+  getEmployeePayType,
+  payTypeLabels,
+  type EmployeePayTypes,
+  type PayTypeFilter,
+} from '../../payTypes';
 
 export default function EmployeePayTypeEditor({
   periodId,
@@ -14,24 +21,34 @@ export default function EmployeePayTypeEditor({
   assignments: EmployeePayTypes;
 }) {
   const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<PayTypeFilter>('ALL');
   const [selected, setSelected] = useState<string[]>([]);
   const [payType, setPayType] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [pending, startTransition] = useTransition();
-  const visible = employees.filter(({ id, name, department }) =>
-    `${id} ${name} ${department}`.toLowerCase().includes(query.trim().toLowerCase())
+  const counts = { ALL: employees.length, HARIAN: 0, BULANAN: 0, UNASSIGNED: 0 };
+  for (const { id } of employees) counts[getEmployeePayType(assignments, id) ?? 'UNASSIGNED']++;
+  const visible = employees.filter(
+    ({ id, name, department }) =>
+      (filter === 'ALL' || (getEmployeePayType(assignments, id) ?? 'UNASSIGNED') === filter) &&
+      `${id} ${name} ${department}`.toLowerCase().includes(query.trim().toLowerCase())
   );
 
   return (
     <section id="jenis-pengupahan" className="card mb-5 min-w-0" aria-labelledby="pay-type-heading">
-      <header className="border-b border-default-200 px-4 py-4 sm:px-5">
-        <h2 id="pay-type-heading" className="font-semibold text-heading">
-          Atur Jenis Pengupahan
-        </h2>
-        <p className="mt-1 text-sm text-default-600">
-          Centang pegawai, lalu pilih jenis pengupahan yang berlaku untuk periode ini.
-        </p>
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-default-200 px-4 py-4 sm:px-5">
+        <div>
+          <h2 id="pay-type-heading" className="font-semibold text-heading">
+            Atur Jenis Pengupahan
+          </h2>
+          <p className="mt-1 text-sm text-default-600">
+            Centang pegawai, lalu pilih jenis pengupahan yang berlaku untuk periode ini.
+          </p>
+        </div>
+        <Link href={`/payroll/${periodId}`} className="btn btn-sm border border-default-200">
+          Buka Draf Gaji
+        </Link>
       </header>
       <form
         className="space-y-3 px-4 py-4 sm:px-5"
@@ -51,6 +68,14 @@ export default function EmployeePayTypeEditor({
         }}
       >
         <fieldset disabled={pending} className="min-w-0 space-y-3">
+          <PayTypeFilters
+            value={filter}
+            counts={counts}
+            onChange={value => {
+              setFilter(value);
+              setSelected([]);
+            }}
+          />
           <div className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,auto)_auto]">
             <input
               className="form-input min-w-0 w-full"

@@ -61,7 +61,7 @@ export const menuItemsData: MenuItemType[] = [
   },
   {
     key: 'Absensi & Payroll',
-    label: 'Absensi & Payroll',
+    label: 'Absensi & Penggajian',
     isTitle: true,
   },
   {
@@ -71,8 +71,8 @@ export const menuItemsData: MenuItemType[] = [
     href: '/periode-absensi',
   },
   {
-    key: 'Payroll',
-    label: 'Payroll',
+    key: 'Penggajian',
+    label: 'Penggajian',
     icon: LuWallet,
     href: '/payroll',
   },

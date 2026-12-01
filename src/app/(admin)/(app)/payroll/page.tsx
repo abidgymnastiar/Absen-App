@@ -1,10 +1,10 @@
 import PageBreadcrumb from '@/components/PageBreadcrumb';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { LuInfo } from 'react-icons/lu';
+import { LuArrowRight } from 'react-icons/lu';
 import { getPeriods } from '../periode-absensi/db';
 
-export const metadata: Metadata = { title: 'Payroll' };
+export const metadata: Metadata = { title: 'Penggajian' };
 
 export const dynamic = 'force-dynamic';
 
@@ -13,12 +13,17 @@ export default async function Page() {
 
   return (
     <main>
-      <PageBreadcrumb title="Payroll" subtitle="Apps" />
+      <PageBreadcrumb title="Penggajian" subtitle="Absensi & Penggajian" />
       <section className="card mb-5" aria-labelledby="payroll-periods-heading">
-        <div className="card-header">
+        <div className="card-header flex-wrap gap-3">
           <h2 id="payroll-periods-heading" className="font-semibold text-heading">
-            Periode Absensi
+            Pilih Periode Penggajian
           </h2>
+          {periods.length > 0 && (
+            <Link href="/periode-absensi" className="btn btn-sm border border-default-200">
+              Buka Periode Absensi
+            </Link>
+          )}
         </div>
         {periods.length === 0 ? (
           <div className="card-body space-y-3">
@@ -45,13 +50,13 @@ export default async function Page() {
                     Status absensi
                   </th>
                   <th scope="col" className="px-3.5 py-3 text-end">
-                    Payroll
+                    Aksi
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-default-200 text-default-800">
                 {periods.map(period => (
-                  <tr key={period.id}>
+                  <tr key={period.id} className="hover:bg-default-50">
                     <th scope="row" className="px-3.5 py-3 text-start font-medium">
                       {period.name}
                     </th>
@@ -64,15 +69,19 @@ export default async function Page() {
                         '—'
                       )}
                     </td>
-                    <td className="px-3.5 py-3">{period.status}</td>
+                    <td className="px-3.5 py-3">
+                      <span className="rounded-full bg-default-100 px-2.5 py-1 text-xs font-medium">
+                        {period.status}
+                      </span>
+                    </td>
                     <td className="px-3.5 py-3 text-end">
                       <Link
                         href={`/payroll/${period.id}`}
-                        className="btn size-8 bg-primary/20 text-primary hover:bg-primary hover:text-white"
-                        title="Buka Payroll"
-                        aria-label={`Buka payroll ${period.name}`}
+                        className="btn btn-sm gap-2 bg-primary/10 text-primary hover:bg-primary hover:text-white"
+                        aria-label={`Buka draf gaji ${period.name}`}
                       >
-                        <LuInfo className="size-4" aria-hidden="true" />
+                        Buka Draf Gaji
+                        <LuArrowRight className="size-4" aria-hidden="true" />
                       </Link>
                     </td>
                   </tr>
