@@ -310,3 +310,44 @@ export async function saveAttendanceOvertime(
   revalidatePath('/periode-absensi', 'layout');
   revalidatePath(`/payroll/${dataGroupId}`);
 }
+
+export async function saveEmployeePayTypes(
+  periodId: string,
+  employeeIds: string[],
+  payType: string
+) {
+  const dataGroupId = databaseId(periodId);
+  if (
+    !dataGroupId ||
+    !Array.isArray(employeeIds) ||
+    !employeeIds.length ||
+    employeeIds.some(id => typeof id !== 'string' || !id.trim() || id.length > 50) ||
+    (payType !== 'HARIAN' && payType !== 'BULANAN' && payType !== 'UNASSIGNED')
+  ) {
+    throw new Error('Pilihan jenis pengupahan tidak valid.');
+  }
+
+  const ids = [...new Set(employeeIds)];
+  await prisma.$transaction(async transaction => {
+    const employees = await transaction.attendanceLog.findMany({
+      where: { dataGroupId, employeeId: { in: ids } },
+      distinct: ['employeeId'],
+      select: { employeeId: true },
+    });
+    const validIds = new Set(employees.map(employee => employee.employeeId));
+    if (ids.some(id => !validIds.has(id)))
+      throw new Error('Pegawai tidak ditemukan di periode ini.');
+
+    await transaction.periodEmployeePayType.deleteMany({
+      where: { dataGroupId, employeeId: { in: ids } },
+    });
+    if (payType !== 'UNASSIGNED') {
+      await transaction.periodEmployeePayType.createMany({
+        data: ids.map(employeeId => ({ dataGroupId, employeeId, payType })),
+      });
+    }
+  });
+  revalidatePath(`/periode-absensi/${periodId}/rekap`);
+  revalidatePath(`/payroll/${periodId}`);
+  revalidatePath('/employee');
+}

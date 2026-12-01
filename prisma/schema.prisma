@@ -19,7 +19,8 @@ model DataGroup {
   attendanceHolidaySchedules AttendanceHolidaySchedule[]
   attendanceOvertimes        AttendanceOvertime[]
 
-  payrollDraft PayrollDraft?
+  payrollDraft     PayrollDraft?
+  employeePayTypes PeriodEmployeePayType[]
 
   @@map("data_groups")
 }
@@ -50,6 +51,7 @@ enum AttendanceStatus {
   I
   H
   OFF
+  POT
 }
 
 model AttendanceCorrection {
@@ -97,4 +99,19 @@ model PayrollDraft {
   version     Int       @default(1)
 
   @@map("payroll_drafts")
+}
+
+enum EmployeePayType {
+  HARIAN
+  BULANAN
+}
+
+model PeriodEmployeePayType {
+  dataGroupId BigInt          @map("data_group_id")
+  dataGroup   DataGroup       @relation(fields: [dataGroupId], references: [id], onDelete: Cascade)
+  employeeId  String          @map("employee_id") @db.VarChar(50)
+  payType     EmployeePayType @map("pay_type")
+
+  @@id([dataGroupId, employeeId])
+  @@map("period_employee_pay_types")
 }

@@ -1,9 +1,7 @@
-import PageBreadcrumb from '@/components/PageBreadcrumb';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { LuArrowLeft } from 'react-icons/lu';
 import { getPeriod } from '../db';
 import AttendanceRecords from './AttendanceRecords';
+import PeriodNavigation from './PeriodNavigation';
 import AttendanceSummaryCards from './AttendanceSummaryCards';
 import {
   attendanceDayKey,
@@ -53,19 +51,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   }
 
   return (
-    <main>
-      <PageBreadcrumb title={`Detail Periode Absensi · ${period.name}`} subtitle="Apps" />
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-default-600">
-          {period.start} – {period.end} · {period.status}
-        </p>
-        <Link
-          href="/periode-absensi"
-          className="btn btn-sm border border-default-200 text-default-700"
-        >
-          <LuArrowLeft className="size-4" aria-hidden="true" /> Kembali
-        </Link>
-      </div>
+    <main className="min-w-0">
+      <PeriodNavigation period={period} active="data" />
       <section aria-labelledby="period-summary-heading">
         <h2 id="period-summary-heading" className="mb-3 text-base font-semibold text-heading">
           Rekap Periode

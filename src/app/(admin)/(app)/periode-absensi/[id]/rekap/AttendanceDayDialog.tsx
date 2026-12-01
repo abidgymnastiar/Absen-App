@@ -30,6 +30,7 @@ export default function AttendanceDayDialog({
   date,
   type,
   correction,
+  monthly,
   scheduledHoliday,
   scans,
   employeeRecords,
@@ -45,6 +46,7 @@ export default function AttendanceDayDialog({
   date: string;
   type?: string;
   correction?: AttendanceStatus;
+  monthly: boolean;
   scheduledHoliday: boolean;
   scans?: AttendanceDayScans;
   employeeRecords: Attendance[];
@@ -79,7 +81,7 @@ export default function AttendanceDayDialog({
 
   const shift = scans?.shift;
   const missingScan =
-    !type && scans && scans.masuk !== scans.keluar && records.length
+    !monthly && !type && scans && scans.masuk !== scans.keluar && records.length
       ? scans.masuk
         ? 'Pulang'
         : 'Masuk'
@@ -344,28 +346,44 @@ export default function AttendanceDayDialog({
                     </p>
                   )}
                   <div className="flex flex-wrap gap-2" role="group" aria-label="Status harian">
-                    {dailyIndicatorEntries.map(([code, { label, color }]) => (
+                    {dailyIndicatorEntries
+                      .filter(([code]) =>
+                        monthly ? code === 'H' || code === 'POT' : code !== 'POT'
+                      )
+                      .map(([code, { label, color }]) => (
+                        <button
+                          key={code}
+                          type="button"
+                          className={`btn btn-sm ${color} ${correction === code ? 'ring-2 ring-primary ring-offset-1' : ''}`}
+                          aria-pressed={correction === code}
+                          disabled={pending || !employeeId}
+                          onClick={() => changeStatus(code)}
+                        >
+                          {code} · {monthly && code === 'H' ? 'Hadir' : label}
+                        </button>
+                      ))}
+                    {!monthly && (
                       <button
-                        key={code}
                         type="button"
-                        className={`btn btn-sm ${color} ${correction === code ? 'ring-2 ring-primary ring-offset-1' : ''}`}
-                        aria-pressed={correction === code}
-                        disabled={pending || !employeeId}
-                        onClick={() => changeStatus(code)}
+                        className="btn btn-sm border border-default-200"
+                        aria-pressed={correction === undefined}
+                        disabled={pending || correction === undefined}
+                        onClick={() => changeStatus(null)}
                       >
-                        {code} · {label}
+                        {scheduledHoliday ? 'Otomatis · Libur terjadwal' : 'Otomatis dari scan'}
                       </button>
-                    ))}
+                    )}
+                  </div>
+                  {monthly && correction !== undefined && (
                     <button
                       type="button"
                       className="btn btn-sm border border-default-200"
-                      aria-pressed={correction === undefined}
-                      disabled={pending || correction === undefined}
+                      disabled={pending}
                       onClick={() => changeStatus(null)}
                     >
-                      {scheduledHoliday ? 'Otomatis · Libur terjadwal' : 'Otomatis dari scan'}
+                      Reset ke status otomatis
                     </button>
-                  </div>
+                  )}
                   <button
                     type="button"
                     className="btn btn-sm bg-info/10 text-info"

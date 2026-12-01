@@ -63,15 +63,17 @@ export async function exportAttendance(
   sheet.mergeCells(1, 1, 1, lastColumn);
   sheet.getCell('A1').value = `Absensi · ${periodName}`;
   const legendCells = ['A2', 'A3', 'C2', 'C3'];
-  dailyIndicatorEntries.forEach(([code, { label, excelFill }], index) => {
-    const cell = sheet.getCell(legendCells[index]);
-    cell.value = `${code} = ${label}`;
-    cell.style = {
-      ...cell.style,
-      alignment: { horizontal: 'left' },
-      fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: excelFill } },
-    };
-  });
+  dailyIndicatorEntries
+    .filter(([code]) => code !== 'POT')
+    .forEach(([code, { label, excelFill }], index) => {
+      const cell = sheet.getCell(legendCells[index]);
+      cell.value = `${code} = ${label}`;
+      cell.style = {
+        ...cell.style,
+        alignment: { horizontal: 'left' },
+        fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: excelFill } },
+      };
+    });
   sheet.mergeCells('A2:B2');
   sheet.mergeCells('A3:B3');
   sheet.mergeCells('C2:D2');
@@ -105,7 +107,8 @@ export async function exportAttendance(
     dates.forEach((date, dateIndex) => {
       const automatic = automaticCode(employee.automaticDays.get(date));
       const key = attendanceDayKey(id, date);
-      const manual = overtimeStatuses.get(key) ?? corrections[key];
+      const manual =
+        corrections[key] === 'POT' ? 'POT' : (overtimeStatuses.get(key) ?? corrections[key]);
       effective.push(manual ?? automatic);
       for (const [targetRow, status] of [
         [row, automatic],

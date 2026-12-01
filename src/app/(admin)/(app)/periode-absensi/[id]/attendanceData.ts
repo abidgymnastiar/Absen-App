@@ -17,6 +17,12 @@ export const dailyIndicators = {
     color: 'bg-green-100 text-green-900',
     excelFill: 'FFDCFCE7',
   },
+  POT: {
+    status: 'Potongan',
+    label: 'Potongan',
+    color: 'bg-rose-100 text-rose-900',
+    excelFill: 'FFFFE4E6',
+  },
   OFF: {
     status: 'Tidak hadir',
     label: 'Tidak masuk',

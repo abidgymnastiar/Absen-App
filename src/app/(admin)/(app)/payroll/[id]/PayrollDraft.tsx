@@ -2,6 +2,12 @@
 
 import { useState, type FormEvent } from 'react';
 import { overtimeLabels, type AttendanceOvertime } from '../../periode-absensi/overtime';
+import PayTypeFilters from '../../periode-absensi/PayTypeFilters';
+import {
+  getEmployeePayType,
+  type EmployeePayTypes,
+  type PayTypeFilter,
+} from '../../periode-absensi/payTypes';
 import { savePayrollDraft } from '../actions';
 import {
   calculatePayroll,
@@ -27,15 +33,15 @@ const payColumns = [
   { key: 'net', label: 'Gaji Diterima' },
 ] as const;
 
-const columns = [
-  'Pegawai',
-  'Skema',
-  'Hari hadir',
-  'Durasi L',
-  'Durasi LB',
-  ...payColumns.map(column => column.label),
-  'Komponen',
-];
+const monthlyPayColumns = [
+  { key: 'basePay', label: 'Gaji Pokok' },
+  { key: 'allowance', label: 'Tunjangan' },
+  { key: 'gross', label: 'Total Upah' },
+  { key: 'dailyWage', label: 'Upah per Hari' },
+  { key: 'dailyAllowance', label: 'Tunjangan per Hari' },
+  { key: 'attendanceDeduction', label: 'Potongan Absensi' },
+  { key: 'salarySubtotal', label: 'Subtotal Gaji' },
+] as const;
 
 const employeeNameOrder = new Intl.Collator('id', { sensitivity: 'base', numeric: true });
 
@@ -50,40 +56,90 @@ function formatDuration(minutes: number) {
 export default function PayrollDraft({
   periodId,
   employees,
+  assignments,
   overtimeEntries,
   initialConfig,
   initialVersion,
 }: {
   periodId: string;
   employees: PayrollEmployee[];
+  assignments: EmployeePayTypes;
   overtimeEntries: AttendanceOvertime[];
   initialConfig: PayrollConfig;
   initialVersion: number;
 }) {
-  const [rates, setRates] = useState(initialConfig.rates);
+  const [rates, setRates] = useState(() => {
+    if (initialConfig.rates.monthlyBase !== undefined) return initialConfig.rates;
+    const legacyMonthlyBases = new Set(
+      initialConfig.employees
+        .filter(({ employeeId, components }) => {
+          const payType = getEmployeePayType(assignments, employeeId);
+          return (
+            components.monthlyBase > 0 &&
+            (payType === 'BULANAN' || (!payType && components.scheme === 'monthly'))
+          );
+        })
+        .map(({ components }) => components.monthlyBase)
+    );
+    return {
+      ...initialConfig.rates,
+      monthlyBase: legacyMonthlyBases.size === 1 ? [...legacyMonthlyBases][0] : 0,
+    };
+  });
   const [adjustments, setAdjustments] = useState(
     () =>
       new Map(initialConfig.employees.map(({ employeeId, components }) => [employeeId, components]))
   );
   const [version, setVersion] = useState(initialVersion);
   const [activeEmployee, setActiveEmployee] = useState<string | null>(null);
+  const [payTypeFilter, setPayTypeFilter] = useState<PayTypeFilter>('ALL');
   const [search, setSearch] = useState('');
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
+  const monthlyView = payTypeFilter === 'BULANAN';
+  const amountColumns = monthlyView ? monthlyPayColumns : payColumns;
+  const columns = [
+    'Pegawai',
+    'Skema',
+    'Hari hadir',
+    ...(monthlyView ? ['POT'] : ['Durasi L', 'Durasi LB']),
+    ...amountColumns.map(column => column.label),
+    'Komponen',
+  ];
   const rows = employees.map(employee => {
-    const components = adjustments.get(employee.employeeId) ?? defaultComponents;
-    return { employee, components, result: calculatePayroll(employee, rates, components) };
+    const payType = getEmployeePayType(assignments, employee.employeeId);
+    const saved = adjustments.get(employee.employeeId) ?? defaultComponents;
+    const scheme = payType ? (payType === 'BULANAN' ? 'monthly' : 'daily') : saved.scheme;
+    const components = { ...saved, scheme };
+    const potDays = payType === 'BULANAN' ? employee.potDays : undefined;
+    return {
+      employee,
+      payType,
+      components,
+      potDays,
+      result: {
+        ...calculatePayroll(employee, rates, components, potDays),
+        allowance: components.allowance,
+        otherDeduction: components.otherDeduction,
+      },
+    };
   });
   const selected = rows.find(({ employee }) => employee.employeeId === activeEmployee);
-  const missingMonthlyBase = rows.some(
-    ({ components }) => components.scheme === 'monthly' && !components.monthlyBase
+  const groupedRows = rows.filter(
+    ({ payType }) => payTypeFilter === 'ALL' || (payType ?? 'UNASSIGNED') === payTypeFilter
   );
-  const gross = rows.reduce((total, row) => total + row.result.gross, 0);
-  const net = rows.reduce((total, row) => total + row.result.net, 0);
+  const missingMonthlyBase = groupedRows.some(
+    ({ components }) => components.scheme === 'monthly' && !rates.monthlyBase
+  );
+  const gross = groupedRows.reduce((total, row) => total + row.result.gross, 0);
+  const totalAfterDeductions = groupedRows.reduce(
+    (total, { result }) => total + (monthlyView ? result.salarySubtotal : result.net),
+    0
+  );
   const query = search.trim().toLowerCase();
-  const visibleRows = rows
+  const visibleRows = groupedRows
     .filter(({ employee }) =>
       `${employee.name} ${employee.employeeId}`.toLowerCase().includes(query)
     )
@@ -104,34 +160,39 @@ export default function PayrollDraft({
       a.type.localeCompare(b.type)
   );
 
-  function updateComponents(employeeId: string, components: PayrollComponents) {
-    setMessage('');
-    setAdjustments(previous => new Map(previous).set(employeeId, components));
-  }
-
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (pending) return;
+  async function persistDraft(edit?: { employeeId: string; components: PayrollComponents }) {
+    if (pending) return false;
     setPending(true);
     setError('');
     setMessage('');
     try {
       const config = {
         rates,
-        employees: employees.flatMap(({ employeeId }) => {
-          const components = adjustments.get(employeeId);
-          return components ? [{ employeeId, components }] : [];
+        employees: rows.flatMap(({ employee, payType, components }) => {
+          const { employeeId } = employee;
+          if (edit?.employeeId === employeeId) return [{ employeeId, components: edit.components }];
+          return payType || adjustments.has(employeeId) ? [{ employeeId, components }] : [];
         }),
       };
       setVersion(await savePayrollDraft(periodId, version, config));
+      if (edit) {
+        setAdjustments(previous => new Map(previous).set(edit.employeeId, edit.components));
+      }
       setMessage('Draf payroll tersimpan.');
+      return true;
     } catch {
       setError(
         'Draf gagal disimpan. Periksa nilai yang diisi atau muat ulang jika draf diubah di tempat lain.'
       );
+      return false;
     } finally {
       setPending(false);
     }
+  }
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void persistDraft();
   }
 
   return (
@@ -223,16 +284,35 @@ export default function PayrollDraft({
                   </label>
                 ))}
               </div>
-              <p className="text-sm text-default-500">
-                Tarif awal mengikuti Excel referensi. Potongan BPJS karyawan mengikuti rumus
-                workbook, yaitu 2% untuk TK dan 1% untuk Kesehatan dari dasar di atas.
-              </p>
+              <label className="block max-w-sm space-y-1 text-sm">
+                <span className="font-medium">Gaji pokok bulanan (Rp)</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={maxRupiah}
+                  step={1}
+                  className="form-input tabular-nums"
+                  placeholder="Masukkan gaji pokok"
+                  value={rates.monthlyBase || ''}
+                  onChange={event => {
+                    setMessage('');
+                    setRates(previous => ({
+                      ...previous,
+                      monthlyBase: Number(event.target.value),
+                    }));
+                  }}
+                />
+                <span className="block text-xs text-default-600">
+                  Berlaku untuk semua pegawai Bulanan di periode ini.
+                </span>
+              </label>
               {message && (
                 <p role="status" className="text-sm text-success">
                   {message}
                 </p>
               )}
-              {error && (
+              {error && !selected && (
                 <p role="alert" className="text-sm text-danger">
                   {error}
                 </p>
@@ -246,8 +326,10 @@ export default function PayrollDraft({
                   Draf Payroll
                 </h2>
                 <p className="text-sm text-default-500">
-                  {employees.length} pegawai · Isi tunjangan, insentif, dan potongan manual dalam
-                  rupiah.
+                  {groupedRows.length} pegawai ·{' '}
+                  {monthlyView
+                    ? 'Subtotal Gaji sudah dikurangi potongan absensi.'
+                    : 'Isi tunjangan, insentif, dan potongan manual dalam rupiah.'}
                 </p>
               </div>
               <input
@@ -259,17 +341,21 @@ export default function PayrollDraft({
                 onChange={event => setSearch(event.target.value)}
               />
             </div>
+            <div className="px-5 py-3">
+              <PayTypeFilters value={payTypeFilter} onChange={setPayTypeFilter} />
+            </div>
             <div className="flex flex-wrap gap-x-6 gap-y-2 border-b border-default-200 px-5 py-3 text-sm">
               <p>
                 Total kotor <strong className="ms-1">{rupiah.format(gross)}</strong>
               </p>
               <p>
-                Total diterima <strong className="ms-1">{rupiah.format(net)}</strong>
+                {monthlyView ? 'Total subtotal gaji' : 'Total diterima'}{' '}
+                <strong className="ms-1">{rupiah.format(totalAfterDeductions)}</strong>
               </p>
             </div>
             {missingMonthlyBase && (
               <p className="bg-warning/10 px-5 py-3 text-sm">
-                Ada pegawai bulanan dengan gaji pokok Rp0. Pilih Atur untuk mengisi gaji pokok.
+                Ada pegawai bulanan dengan gaji pokok Rp0. Isi Gaji pokok bulanan di Tarif Payroll.
               </p>
             )}
             <div
@@ -293,7 +379,7 @@ export default function PayrollDraft({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-default-200">
-                  {visibleRows.map(({ employee, components, result }) => {
+                  {visibleRows.map(({ employee, components, potDays, result }) => {
                     const { employeeId, name, position } = employee;
                     const label = name || employeeId;
                     return (
@@ -313,20 +399,25 @@ export default function PayrollDraft({
                           {components.scheme === 'monthly' ? 'Bulanan' : 'Harian'}
                         </td>
                         <td className="px-3 py-2 text-center tabular-nums">{employee.workDays}</td>
-                        <td className="px-3 py-2 text-center tabular-nums">
-                          {formatDuration(employee.minutesL)}
-                        </td>
-                        <td className="px-3 py-2 text-center tabular-nums">
-                          {formatDuration(employee.minutesLB)}
-                        </td>
-                        {payColumns.map(({ key }) => {
-                          const manual =
-                            key === 'allowance' || key === 'incentive' || key === 'otherDeduction';
-                          const value = manual ? components[key] : result[key];
+                        {monthlyView ? (
+                          <td className="px-3 py-2 text-center tabular-nums">{potDays}</td>
+                        ) : (
+                          <>
+                            <td className="px-3 py-2 text-center tabular-nums">
+                              {formatDuration(employee.minutesL)}
+                            </td>
+                            <td className="px-3 py-2 text-center tabular-nums">
+                              {formatDuration(employee.minutesLB)}
+                            </td>
+                          </>
+                        )}
+                        {amountColumns.map(({ key }) => {
+                          const manual = key === 'allowance' || key === 'otherDeduction';
+                          const value = result[key];
                           return (
                             <td
                               key={key}
-                              className={`px-3 py-2 text-end tabular-nums ${key === 'gross' || key === 'net' ? 'font-semibold' : ''}`}
+                              className={`px-3 py-2 text-end tabular-nums ${key === 'gross' || key === 'salarySubtotal' || key === 'net' ? 'font-semibold' : ''}`}
                             >
                               {manual && !value ? '–' : rupiah.format(value)}
                             </td>
@@ -338,7 +429,10 @@ export default function PayrollDraft({
                             aria-haspopup="dialog"
                             aria-label={`Atur komponen ${label}`}
                             className="btn btn-sm border border-default-200"
-                            onClick={() => setActiveEmployee(employeeId)}
+                            onClick={() => {
+                              setError('');
+                              setActiveEmployee(employeeId);
+                            }}
                           >
                             Atur
                           </button>
@@ -354,6 +448,25 @@ export default function PayrollDraft({
                     </tr>
                   )}
                 </tbody>
+                {monthlyView && visibleRows.length > 0 && (
+                  <tfoot className="border-t border-default-200 bg-default-100 font-semibold">
+                    <tr>
+                      <th scope="row" colSpan={4} className="px-3 py-3 text-start">
+                        Total hasil tampil
+                      </th>
+                      {monthlyPayColumns.map(({ key }) => (
+                        <td key={key} className="whitespace-nowrap px-3 py-3 text-end tabular-nums">
+                          {key === 'dailyWage' || key === 'dailyAllowance'
+                            ? '–'
+                            : rupiah.format(
+                                visibleRows.reduce((sum, { result }) => sum + result[key], 0)
+                              )}
+                        </td>
+                      ))}
+                      <td />
+                    </tr>
+                  </tfoot>
+                )}
               </table>
             </div>
           </section>
@@ -365,7 +478,13 @@ export default function PayrollDraft({
           employee={selected.employee}
           rates={rates}
           initialComponents={selected.components}
-          onApply={components => updateComponents(selected.employee.employeeId, components)}
+          schemeLocked={Boolean(selected.payType)}
+          potDays={selected.potDays}
+          pending={pending}
+          error={error}
+          onSave={components =>
+            persistDraft({ employeeId: selected.employee.employeeId, components })
+          }
           onClose={() => setActiveEmployee(null)}
         />
       )}

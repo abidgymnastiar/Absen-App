@@ -2,7 +2,7 @@ import PageBreadcrumb from '@/components/PageBreadcrumb';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
-import { getAttendanceOvertimes, getPeriod } from '../../periode-absensi/db';
+import { getAttendanceOvertimes, getEmployeePayTypes, getPeriod } from '../../periode-absensi/db';
 import { defaultPayrollConfig, getPayrollEmployees, type PayrollConfig } from '../payrollData';
 import PayrollDraft from './PayrollDraft';
 
@@ -14,9 +14,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!data) notFound();
   const { period, records, corrections, holidaySchedules } = data;
   const dataGroupId = BigInt(period.id);
-  const [overtime, draft] = await Promise.all([
+  const [overtime, draft, assignments] = await Promise.all([
     getAttendanceOvertimes(dataGroupId),
     prisma.payrollDraft.findUnique({ where: { dataGroupId } }),
+    getEmployeePayTypes(dataGroupId),
   ]);
   const employees = getPayrollEmployees(period, records, corrections, holidaySchedules, overtime);
 
@@ -44,6 +45,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           key={period.id}
           periodId={period.id}
           employees={employees}
+          assignments={assignments}
           overtimeEntries={overtime}
           initialConfig={(draft?.config as PayrollConfig | undefined) ?? defaultPayrollConfig}
           initialVersion={draft?.version ?? 0}

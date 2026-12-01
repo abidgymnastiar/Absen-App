@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import type { AttendanceLog, DataGroup } from '@/generated/prisma/client';
 import { attendanceDayKey, type Attendance } from './[id]/attendanceData';
 import type { Period } from './periods';
+import type { EmployeePayTypes } from './payTypes';
 
 const formatDate = new Intl.DateTimeFormat('id-ID', {
   day: '2-digit',
@@ -107,4 +108,12 @@ export async function getAttendanceOvertimes(dataGroupId: bigint) {
     select: { employeeId: true, date: true, type: true, minutes: true },
   });
   return entries.map(entry => ({ ...entry, date: entry.date.toISOString().slice(0, 10) }));
+}
+
+export async function getEmployeePayTypes(dataGroupId: bigint): Promise<EmployeePayTypes> {
+  const assignments = await prisma.periodEmployeePayType.findMany({
+    where: { dataGroupId },
+    select: { employeeId: true, payType: true },
+  });
+  return Object.fromEntries(assignments.map(({ employeeId, payType }) => [employeeId, payType]));
 }

@@ -13,14 +13,12 @@ export const rateFields = [
   { key: 'daily', label: 'Upah per hari' },
   { key: 'overtimeL', label: 'L per jam' },
   { key: 'overtimeLB', label: 'LB per jam' },
-  { key: 'bpjsBase', label: 'Dasar BPJS karyawan' },
 ] as const;
 
 export const defaultRates = {
   daily: 199823,
   overtimeL: 26780,
   overtimeLB: 30506,
-  bpjsBase: 5195401,
 };
 
 export const defaultComponents = {
@@ -33,7 +31,7 @@ export const defaultComponents = {
 };
 
 export type PayrollComponents = typeof defaultComponents;
-export type PayrollRates = typeof defaultRates;
+export type PayrollRates = typeof defaultRates & { monthlyBase?: number };
 export type PayrollConfig = {
   rates: PayrollRates;
   employees: { employeeId: string; components: PayrollComponents }[];
@@ -43,6 +41,7 @@ export type PayrollEmployee = {
   name: string;
   position: string;
   workDays: number;
+  potDays: number;
   minutesL: number;
   minutesLB: number;
 };
@@ -58,30 +57,35 @@ export const rupiah = new Intl.NumberFormat('id-ID', {
 export function calculatePayroll(
   employee: PayrollEmployee,
   rates: PayrollRates,
-  components: PayrollComponents
+  components: PayrollComponents,
+  deductedDays = components.deductedDays
 ) {
   const monthly = components.scheme === 'monthly';
-  const attendanceDeduction = monthly
-    ? Math.round((rates.daily + components.allowance / 26) * components.deductedDays)
-    : 0;
-  const basePay = monthly ? components.monthlyBase : employee.workDays * rates.daily;
-  const overtime = Math.round(
-    (employee.minutesL * rates.overtimeL + employee.minutesLB * rates.overtimeLB) / 60
-  );
-  const baseSubtotal = basePay + components.allowance + components.incentive;
+  const dailyWage = rates.daily;
+  const dailyAllowance = components.allowance / 26;
+  const attendanceDeduction = monthly ? Math.round((dailyWage + dailyAllowance) * deductedDays) : 0;
+  const basePay = monthly ? (rates.monthlyBase ?? 0) : employee.workDays * rates.daily;
+  const overtime = monthly
+    ? 0
+    : Math.round(
+        (employee.minutesL * rates.overtimeL + employee.minutesLB * rates.overtimeLB) / 60
+      );
+  const incentive = monthly ? 0 : components.incentive;
+  const baseSubtotal = basePay + components.allowance + incentive;
   const gross = baseSubtotal + overtime;
-  const bpjsTk = Math.round((rates.bpjsBase * 2) / 100);
-  const bpjsKes = Math.round(rates.bpjsBase / 100);
-  const deductions = attendanceDeduction + bpjsTk + bpjsKes + components.otherDeduction;
+  const deductions = attendanceDeduction + components.otherDeduction;
+  const salarySubtotal = gross - attendanceDeduction;
   const net = gross - deductions;
   return {
     basePay,
     baseSubtotal,
+    incentive,
     overtime,
+    dailyWage,
+    dailyAllowance,
     attendanceDeduction,
+    salarySubtotal,
     gross,
-    bpjsTk,
-    bpjsKes,
     deductions,
     net,
   };
@@ -107,6 +111,7 @@ export function getPayrollEmployees(
         name: employeeName,
         position,
         workDays: 0,
+        potDays: 0,
         minutesL: 0,
         minutesLB: 0,
       });
@@ -132,13 +137,15 @@ export function getPayrollEmployees(
     }
   }
   for (const [key, status] of Object.entries(corrections)) {
-    if (status !== 'H' || overtimeStatuses.has(key)) continue;
+    if (status !== 'H' && status !== 'POT') continue;
     const [employeeId, date] = JSON.parse(key) as [string, string];
     const employee = roster.get(employeeId);
-    if (employee && inPeriod(date)) employee.workDays++;
+    if (!employee || !inPeriod(date)) continue;
+    if (status === 'POT') employee.potDays++;
+    else if (!overtimeStatuses.has(key)) employee.workDays++;
   }
   for (const [key, status] of overtimeStatuses) {
-    if (status !== 'H') continue;
+    if (status !== 'H' || corrections[key] === 'POT') continue;
     const [employeeId, date] = JSON.parse(key) as [string, string];
     const employee = roster.get(employeeId);
     if (employee && inPeriod(date)) employee.workDays++;

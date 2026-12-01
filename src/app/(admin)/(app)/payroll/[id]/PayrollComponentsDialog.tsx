@@ -9,7 +9,6 @@ import {
 } from '../payrollData';
 
 const fields = [
-  { key: 'monthlyBase', label: 'Gaji pokok bulanan (Rp)', max: maxRupiah, monthly: true },
   { key: 'deductedDays', label: 'Hari potong absensi', max: 366, monthly: true },
   { key: 'allowance', label: 'Tunjangan (Rp)', max: maxRupiah },
   { key: 'incentive', label: 'Insentif Pencapaian Target (Rp)', max: maxRupiah },
@@ -20,27 +19,34 @@ export default function PayrollComponentsDialog({
   employee,
   rates,
   initialComponents,
-  onApply,
+  schemeLocked,
+  potDays,
+  pending,
+  error,
+  onSave,
   onClose,
 }: {
   employee: PayrollEmployee;
   rates: PayrollRates;
   initialComponents: PayrollComponents;
-  onApply: (components: PayrollComponents) => void;
+  schemeLocked: boolean;
+  potDays?: number;
+  pending: boolean;
+  error: string;
+  onSave: (components: PayrollComponents) => Promise<boolean>;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [components, setComponents] = useState(initialComponents);
-  const result = calculatePayroll(employee, rates, components);
+  const result = calculatePayroll(employee, rates, components, potDays);
 
   useEffect(() => {
     if (dialog.current && !dialog.current.open) dialog.current.showModal();
   }, []);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    onApply(components);
-    dialog.current?.close();
+    if (!pending && (await onSave(components))) dialog.current?.close();
   }
 
   return (
@@ -49,6 +55,9 @@ export default function PayrollComponentsDialog({
       aria-labelledby="payroll-components-title"
       className="fixed inset-0 m-auto max-h-[90dvh] w-11/12 max-w-lg overflow-y-auto rounded-lg bg-card text-default-800 backdrop:bg-black/50"
       onClose={onClose}
+      onCancel={event => {
+        if (pending) event.preventDefault();
+      }}
     >
       <form onSubmit={submit}>
         <div className="space-y-1 border-b border-default-200 px-5 py-4">
@@ -57,12 +66,13 @@ export default function PayrollComponentsDialog({
           </h2>
           <p className="text-sm text-default-600">{employee.name || employee.employeeId}</p>
         </div>
-        <div className="grid gap-3 p-5 text-sm sm:grid-cols-2">
+        <fieldset disabled={pending} className="grid gap-3 p-5 text-sm sm:grid-cols-2">
           <label className="space-y-1 sm:col-span-2">
             <span>Skema gaji</span>
             <select
               className="form-input"
               value={components.scheme}
+              disabled={schemeLocked}
               onChange={event => {
                 const scheme = event.target.value === 'monthly' ? 'monthly' : 'daily';
                 setComponents(previous => ({ ...previous, scheme }));
@@ -71,11 +81,27 @@ export default function PayrollComponentsDialog({
               <option value="daily">Harian</option>
               <option value="monthly">Bulanan</option>
             </select>
+            {schemeLocked && (
+              <span className="block text-default-600">
+                Diatur melalui Jenis Pengupahan di Rekap Absensi.
+              </span>
+            )}
           </label>
+          {components.scheme === 'monthly' && (
+            <p className="rounded-md bg-default-100 p-2 text-default-700 sm:col-span-2">
+              Gaji pokok bulanan <strong>{rupiah.format(result.basePay)}</strong>
+              <span className="block text-xs">Diatur di Tarif Payroll.</span>
+            </p>
+          )}
           {fields.map(field =>
-            'monthly' in field && components.scheme !== 'monthly' ? null : (
+            ('monthly' in field && components.scheme !== 'monthly') ||
+            (field.key === 'incentive' && components.scheme === 'monthly') ? null : (
               <label key={field.key} className="space-y-1">
-                <span>{field.label}</span>
+                <span>
+                  {field.key === 'deductedDays' && potDays !== undefined
+                    ? 'POT dari Rekap Absensi'
+                    : field.label}
+                </span>
                 <input
                   type="number"
                   inputMode="numeric"
@@ -84,7 +110,12 @@ export default function PayrollComponentsDialog({
                   step={1}
                   className="form-input tabular-nums"
                   placeholder="–"
-                  value={components[field.key] || ''}
+                  value={
+                    field.key === 'deductedDays' && potDays !== undefined
+                      ? potDays
+                      : components[field.key] || ''
+                  }
+                  readOnly={field.key === 'deductedDays' && potDays !== undefined}
                   onChange={event => {
                     const value = Number(event.target.value);
                     setComponents(previous => ({ ...previous, [field.key]: value }));
@@ -93,22 +124,28 @@ export default function PayrollComponentsDialog({
               </label>
             )
           )}
-          <p className="text-xs text-default-600 sm:col-span-2">
-            BPJS TK {rupiah.format(result.bpjsTk)} · BPJS Kesehatan {rupiah.format(result.bpjsKes)}
-            {components.scheme === 'monthly' &&
-              ` · Potongan absensi ${rupiah.format(result.attendanceDeduction)}`}
-          </p>
-        </div>
+          {components.scheme === 'monthly' && (
+            <p className="text-xs text-default-600 sm:col-span-2">
+              Potongan absensi {rupiah.format(result.attendanceDeduction)}
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="text-sm text-danger sm:col-span-2">
+              {error}
+            </p>
+          )}
+        </fieldset>
         <div className="flex justify-end gap-2 border-t border-default-200 px-5 py-3">
           <button
             type="button"
             className="btn btn-sm border border-default-200"
+            disabled={pending}
             onClick={() => dialog.current?.close()}
           >
             Batal
           </button>
-          <button type="submit" className="btn btn-sm bg-primary text-white">
-            Terapkan
+          <button type="submit" className="btn btn-sm bg-primary text-white" disabled={pending}>
+            {pending ? 'Menyimpan…' : 'Simpan ke Draf'}
           </button>
         </div>
       </form>

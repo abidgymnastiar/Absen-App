@@ -18,6 +18,7 @@ export async function savePayrollDraft(periodId: string, version: number, config
     !config?.rates ||
     !rateFields.every(({ key }) => isMoney(config.rates[key])) ||
     config.rates.daily === 0 ||
+    (config.rates.monthlyBase !== undefined && !isMoney(config.rates.monthlyBase)) ||
     !Array.isArray(config.employees)
   ) {
     throw new Error('Pengaturan payroll tidak valid.');
@@ -57,12 +58,17 @@ export async function savePayrollDraft(periodId: string, version: number, config
     throw new Error('Daftar pegawai periode telah berubah.');
   }
 
+  const { daily, overtimeL, overtimeLB, monthlyBase } = config.rates;
+  const draftConfig = {
+    ...config,
+    rates: { daily, overtimeL, overtimeLB, ...(monthlyBase === undefined ? {} : { monthlyBase }) },
+  };
   if (version === 0) {
-    await prisma.payrollDraft.create({ data: { dataGroupId, config } });
+    await prisma.payrollDraft.create({ data: { dataGroupId, config: draftConfig } });
   } else {
     const result = await prisma.payrollDraft.updateMany({
       where: { dataGroupId, version },
-      data: { config, version: { increment: 1 } },
+      data: { config: draftConfig, version: { increment: 1 } },
     });
     if (!result.count) throw new Error('Draf sudah berubah. Muat ulang halaman.');
   }

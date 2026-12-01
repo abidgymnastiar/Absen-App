@@ -1,37 +1,51 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { LuArrowLeft } from 'react-icons/lu';
-import { getAttendanceOvertimes, getPeriod } from '../../db';
+import PeriodNavigation from '../PeriodNavigation';
+import { getAttendanceOvertimes, getEmployeePayTypes, getPeriod } from '../../db';
+import EmployeePayTypeEditor from './EmployeePayTypeEditor';
 import AttendanceSummary from './AttendanceSummary';
 
 export const dynamic = 'force-dynamic';
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+export default async function Page({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ pengupahan?: string }>;
+}) {
   const { id } = await params;
   const data = await getPeriod(id);
   if (!data) notFound();
   const { period, records, corrections, holidaySchedules } = data;
 
-  const overtimeEntries = await getAttendanceOvertimes(BigInt(period.id));
+  const query = await searchParams;
+  const dataGroupId = BigInt(period.id);
+  const assignments = await getEmployeePayTypes(dataGroupId);
 
+  if (query.pengupahan === 'atur') {
+    const employees = new Map<string, { id: string; name: string; department: string }>();
+    for (const { employeeId, employeeName, department } of records) {
+      if (!employeeId.trim() || employees.has(employeeId)) continue;
+      employees.set(employeeId, { id: employeeId, name: employeeName || employeeId, department });
+    }
+
+    return (
+      <main className="min-w-0">
+        <PeriodNavigation period={period} active="pengaturan" />
+        <EmployeePayTypeEditor
+          key={period.id}
+          periodId={period.id}
+          employees={[...employees.values()].sort((a, b) => a.name.localeCompare(b.name, 'id'))}
+          assignments={assignments}
+        />
+      </main>
+    );
+  }
+
+  const overtimeEntries = await getAttendanceOvertimes(dataGroupId);
   return (
-    <main className="min-w-0 px-3 sm:px-6">
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="break-words text-xl font-semibold text-heading">
-            Rekap Absensi · {period.name}
-          </h1>
-          <p className="mt-1 text-sm text-default-600">
-            {period.start} – {period.end}
-          </p>
-        </div>
-        <Link
-          href={`/periode-absensi/${period.id}`}
-          className="btn btn-sm border border-default-200 text-default-700"
-        >
-          <LuArrowLeft className="size-4" aria-hidden="true" /> Kembali ke Detail
-        </Link>
-      </header>
+    <main className="min-w-0">
+      <PeriodNavigation period={period} active="rekap" />
       <AttendanceSummary
         key={period.id}
         period={period}
@@ -39,6 +53,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         corrections={corrections}
         holidaySchedules={holidaySchedules}
         overtimeEntries={overtimeEntries}
+        assignments={assignments}
       />
     </main>
   );

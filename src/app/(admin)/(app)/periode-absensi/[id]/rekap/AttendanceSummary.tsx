@@ -2,6 +2,12 @@
 
 import { useRef, useState } from 'react';
 import { LuCalendarDays, LuClock, LuDownload, LuSearch } from 'react-icons/lu';
+import {
+  getEmployeePayType,
+  payTypeLabels,
+  type EmployeePayTypes,
+  type PayTypeFilter,
+} from '../../payTypes';
 import type { Period } from '../../periods';
 import AttendanceSummaryCards from '../AttendanceSummaryCards';
 import {
@@ -57,12 +63,14 @@ export default function AttendanceSummary({
   corrections,
   holidaySchedules,
   overtimeEntries,
+  assignments,
 }: {
   period: Period;
   records: Attendance[];
   corrections: Record<string, AttendanceStatus>;
   holidaySchedules: AttendanceHolidaySchedule[];
   overtimeEntries: AttendanceOvertime[];
+  assignments: EmployeePayTypes;
 }) {
   const [overtimeTarget, setOvertimeTarget] = useState<{
     date: string;
@@ -77,6 +85,7 @@ export default function AttendanceSummary({
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
   const [showDaily, setShowDaily] = useState(false);
+  const [payTypeFilter, setPayTypeFilter] = useState<PayTypeFilter>('ALL');
   const [query, setQuery] = useState('');
   const [selection, setSelection] = useState<DaySelection | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
@@ -186,14 +195,24 @@ export default function AttendanceSummary({
       employeeNameOrder.compare(aId, bId)
   );
   const periodEmployees = sortedRoster.filter(([id]) => id.trim());
-  const employees = sortedRoster.filter(([id, employee]) =>
-    `${id} ${employee.name}`.toLowerCase().includes(query.trim().toLowerCase())
+  const employees = sortedRoster.filter(
+    ([id, employee]) =>
+      (payTypeFilter === 'ALL' ||
+        (getEmployeePayType(assignments, id) ?? 'UNASSIGNED') === payTypeFilter) &&
+      `${id} ${employee.name}`.toLowerCase().includes(query.trim().toLowerCase())
   );
 
   const visibleDates = showDaily
     ? dates.map(date => ({ date, isSunday: new Date(date).getUTCDay() === 0 }))
     : [];
-  const visibleRecapColumns = showDaily ? [] : additionalRecapColumns;
+  const monthlyView = payTypeFilter === 'BULANAN';
+  const visibleRecapColumns = monthlyView
+    ? [{ label: 'POT', statuses: ['potongan'], color: dailyIndicators.POT.color }]
+    : showDaily
+      ? []
+      : additionalRecapColumns;
+  const visibleOvertimeColumns = monthlyView ? [] : overtimeColumns;
+  const showTotalOvertime = !monthlyView && !showDaily;
   const overtimeByDay = new Map<string, AttendanceOvertime[]>();
   const overtimeStatuses = getOvertimeDayStatuses(overtimeEntries);
   const overtimeTotalsByEmployee = new Map<string, Record<OvertimeType, number>>();
@@ -209,7 +228,7 @@ export default function AttendanceSummary({
     }
   }
   for (const [key, status] of overtimeStatuses) {
-    if (status !== 'H') continue;
+    if (status !== 'H' || corrections[key] === 'POT') continue;
     const [employeeId, date] = JSON.parse(key) as [string, string];
     if (dateSet.has(date)) roster.get(employeeId)?.days.set(date, dailyIndicators.H.status);
   }
@@ -246,8 +265,8 @@ export default function AttendanceSummary({
       />
 
       <section className="card @container mb-5 min-w-0" aria-labelledby="attendance-recap-title">
-        <div className="space-y-4 border-b border-default-200 px-4 py-4 sm:px-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="border-b border-default-200">
+          <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 px-4 py-4 sm:px-5">
             <div>
               <h2 id="attendance-recap-title" className="text-base font-semibold text-heading">
                 Rekap per Karyawan
@@ -268,7 +287,7 @@ export default function AttendanceSummary({
                 onClick={downloadExcel}
               >
                 <LuDownload className="size-4" aria-hidden="true" />
-                {exporting ? 'Menyiapkan Excel…' : 'Unduh Rekap Excel'}
+                {exporting ? 'Menyiapkan Excel…' : 'Unduh Excel'}
               </button>
               <button
                 ref={holidayButton}
@@ -300,82 +319,107 @@ export default function AttendanceSummary({
               </button>
             </div>
           </div>
-          <div className="flex flex-col gap-3 @xl:flex-row @xl:flex-wrap @xl:items-end">
-            <div className="relative min-w-0 @xl:flex-1 @xl:basis-56">
-              <LuSearch
-                className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-default-500"
-                aria-hidden="true"
-              />
-              <input
-                ref={searchInput}
-                type="search"
-                className="form-input form-input-sm ps-9"
-                placeholder="Cari nama atau ID pegawai"
-                aria-label="Cari karyawan"
-                value={query}
-                onChange={event => setQuery(event.target.value)}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-2 text-sm text-default-700">
-              <label className="block min-w-0 space-y-1">
-                <span className="block text-xs font-medium">Dari</span>
+          <div className="grid gap-x-4 gap-y-3 border-t border-default-200 bg-default-50/60 px-4 py-3 @md:grid-cols-2 @5xl:grid-cols-[minmax(13rem,1fr)_minmax(10rem,12rem)_minmax(17rem,20rem)_auto] sm:px-5">
+            <label className="min-w-0 space-y-1">
+              <span className="block text-xs font-medium text-default-700">Karyawan</span>
+              <span className="relative block">
+                <LuSearch
+                  className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-default-500"
+                  aria-hidden="true"
+                />
+                <input
+                  ref={searchInput}
+                  type="search"
+                  className="form-input form-input-sm h-9 bg-card ps-9"
+                  placeholder="Nama atau ID pegawai"
+                  value={query}
+                  onChange={event => setQuery(event.target.value)}
+                />
+              </span>
+            </label>
+            <label className="min-w-0 space-y-1">
+              <span className="block text-xs font-medium text-default-700">Jenis pengupahan</span>
+              <select
+                className="form-select h-9 w-full bg-card py-1.5 text-sm"
+                value={payTypeFilter}
+                onChange={event => setPayTypeFilter(event.target.value as PayTypeFilter)}
+              >
+                <option value="ALL">Semua jenis</option>
+                {Object.entries(payTypeLabels).map(([type, label]) => (
+                  <option key={type} value={type}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="min-w-0 space-y-1" role="group" aria-label="Rentang tanggal">
+              <span className="block text-xs font-medium text-default-700">Rentang tanggal</span>
+              <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
                 <input
                   type="date"
-                  className="form-input form-input-sm min-w-0 @xl:w-36!"
+                  aria-label="Dari tanggal"
+                  className="form-input form-input-sm h-9 min-w-0 bg-card px-2"
                   min={period.startDate}
                   max={to}
                   value={from}
                   onChange={event => setFrom(event.target.value || period.startDate)}
                 />
-              </label>
-              <label className="block min-w-0 space-y-1">
-                <span className="block text-xs font-medium">Sampai</span>
+                <span className="text-default-500" aria-hidden="true">
+                  –
+                </span>
                 <input
                   type="date"
-                  className="form-input form-input-sm min-w-0 @xl:w-36!"
+                  aria-label="Sampai tanggal"
+                  className="form-input form-input-sm h-9 min-w-0 bg-card px-2"
                   min={from}
                   max={period.endDate}
                   value={to}
                   onChange={event => setTo(event.target.value || period.endDate)}
                 />
-              </label>
+              </div>
             </div>
-
-            <div
-              className="inline-flex w-fit items-center rounded-md border border-default-200 bg-default-100 p-0.5"
-              role="group"
-              aria-label="Tampilan absensi"
-            >
-              {[
-                { daily: false, label: 'Rekap' },
-                { daily: true, label: 'Harian' },
-              ].map(({ daily, label }) => (
-                <button
-                  key={label}
-                  type="button"
-                  aria-pressed={showDaily === daily}
-                  className={`cursor-pointer rounded px-3 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary ${showDaily === daily ? 'bg-card text-primary shadow-sm' : 'text-default-600 hover:text-heading'}`}
-                  onClick={() => setShowDaily(daily)}
-                >
-                  {label}
-                </button>
-              ))}
+            <div className="space-y-1">
+              <span className="block text-xs font-medium text-default-700">Tampilan</span>
+              <div
+                className="inline-flex h-9 items-center rounded-lg border border-default-200 bg-default-100 p-0.5"
+                role="group"
+                aria-label="Tampilan absensi"
+              >
+                {[
+                  { daily: false, label: 'Ringkasan' },
+                  { daily: true, label: 'Per tanggal' },
+                ].map(({ daily, label }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    aria-pressed={showDaily === daily}
+                    className={`h-full cursor-pointer whitespace-nowrap rounded-md px-2.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-primary ${showDaily === daily ? 'bg-card text-primary shadow-sm' : 'text-default-600 hover:text-heading'}`}
+                    onClick={() => setShowDaily(daily)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
-          {overtimeMessage && !selection && (
-            <p role="status" className="text-sm text-success">
-              {overtimeMessage}
-            </p>
-          )}
-          {holidayMessage && (
-            <p role="status" className="text-sm text-success">
-              {holidayMessage}
-            </p>
-          )}
-          {exportError && (
-            <p role="alert" className="text-sm text-danger">
-              {exportError}
-            </p>
+          {((overtimeMessage && !selection) || holidayMessage || exportError) && (
+            <div className="space-y-1 px-4 pb-3 sm:px-5">
+              {overtimeMessage && !selection && (
+                <p role="status" className="text-sm text-success">
+                  {overtimeMessage}
+                </p>
+              )}
+              {holidayMessage && (
+                <p role="status" className="text-sm text-success">
+                  {holidayMessage}
+                </p>
+              )}
+              {exportError && (
+                <p role="alert" className="text-sm text-danger">
+                  {exportError}
+                </p>
+              )}
+            </div>
           )}
         </div>
         {showDaily && (
@@ -435,14 +479,20 @@ export default function AttendanceSummary({
                   title="Hadir"
                   aria-label="Hadir"
                 >
-                  {showDaily ? 'H' : 'Hadir'}
+                  {showDaily || monthlyView ? 'H' : 'Hadir'}
                 </th>
                 {visibleRecapColumns.map(({ label }) => (
-                  <th key={label} scope="col" className="px-3.5 py-3 font-medium">
+                  <th
+                    key={label}
+                    scope="col"
+                    className="px-3.5 py-3 font-medium"
+                    title={monthlyView ? 'Potongan' : undefined}
+                    aria-label={monthlyView ? 'Potongan' : undefined}
+                  >
                     {label}
                   </th>
                 ))}
-                {overtimeColumns.map(type => (
+                {visibleOvertimeColumns.map(type => (
                   <th
                     key={type}
                     scope="col"
@@ -453,7 +503,7 @@ export default function AttendanceSummary({
                     {showDaily ? type : overtimeLabels[type]}
                   </th>
                 ))}
-                {!showDaily && (
+                {showTotalOvertime && (
                   <th scope="col" className="px-3.5 py-3 font-medium">
                     Total Lembur
                   </th>
@@ -483,7 +533,8 @@ export default function AttendanceSummary({
                       const dayKey = attendanceDayKey(id, date);
                       const dayOvertime = overtimeByDay.get(dayKey);
                       const hasOvertime = dayOvertime?.some(entry => entry.type === 'L');
-                      const hasRegularOvertime = overtimeStatuses.get(dayKey) === 'LB';
+                      const hasRegularOvertime =
+                        corrections[dayKey] !== 'POT' && overtimeStatuses.get(dayKey) === 'LB';
                       const hasCorrection = effectiveCorrections[dayKey] !== undefined;
                       const duplicates =
                         hasCorrection || hasRegularOvertime
@@ -576,7 +627,7 @@ export default function AttendanceSummary({
                         </td>
                       );
                     })}
-                    {overtimeColumns.map(type => {
+                    {visibleOvertimeColumns.map(type => {
                       const minutes = overtimeTotalsByEmployee.get(id)?.[type] ?? 0;
                       return (
                         <td
@@ -587,7 +638,7 @@ export default function AttendanceSummary({
                         </td>
                       );
                     })}
-                    {!showDaily && (
+                    {showTotalOvertime && (
                       <td className="px-3.5 py-2.5 text-center font-semibold tabular-nums">
                         {formatOvertimeDuration(
                           (overtimeTotalsByEmployee.get(id)?.L ?? 0) +
@@ -603,8 +654,8 @@ export default function AttendanceSummary({
                     colSpan={
                       visibleDates.length +
                       visibleRecapColumns.length +
-                      overtimeColumns.length +
-                      (showDaily ? 2 : 3)
+                      visibleOvertimeColumns.length +
+                      (showTotalOvertime ? 3 : 2)
                     }
                     className="p-5 text-center text-default-500"
                   >
@@ -644,6 +695,7 @@ export default function AttendanceSummary({
           employeeName={selection.employeeName}
           date={selection.date}
           type={selection.type}
+          monthly={getEmployeePayType(assignments, selection.employeeId) === 'BULANAN'}
           correction={corrections[attendanceDayKey(selection.employeeId, selection.date)]}
           scans={scansByEmployee.get(selection.employeeId)?.get(selection.date)}
           scheduledHoliday={isScheduledHoliday(
