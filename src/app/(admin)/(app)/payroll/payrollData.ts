@@ -1,3 +1,4 @@
+import { getEmployeePayType, type EmployeePayTypes } from '../periode-absensi/payTypes';
 import {
   attendanceDayKey,
   getAttendanceScans,
@@ -53,6 +54,25 @@ export const rupiah = new Intl.NumberFormat('id-ID', {
   currency: 'IDR',
   maximumFractionDigits: 0,
 });
+
+export function resolvePayrollRates(initialConfig: PayrollConfig, assignments: EmployeePayTypes) {
+  if (initialConfig.rates.monthlyBase !== undefined) return initialConfig.rates;
+  const legacyMonthlyBases = new Set(
+    initialConfig.employees
+      .filter(({ employeeId, components }) => {
+        const payType = getEmployeePayType(assignments, employeeId);
+        return (
+          components.monthlyBase > 0 &&
+          (payType === 'BULANAN' || (!payType && components.scheme === 'monthly'))
+        );
+      })
+      .map(({ components }) => components.monthlyBase)
+  );
+  return {
+    ...initialConfig.rates,
+    monthlyBase: legacyMonthlyBases.size === 1 ? [...legacyMonthlyBases][0] : 0,
+  };
+}
 
 export function calculatePayroll(
   employee: PayrollEmployee,

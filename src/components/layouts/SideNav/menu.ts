@@ -77,6 +77,12 @@ export const menuItemsData: MenuItemType[] = [
     href: '/payroll',
   },
   {
+    key: 'Pengajuan Gaji',
+    label: 'Pengajuan Gaji',
+    icon: LuFileText,
+    href: '/pengajuan-gaji',
+  },
+  {
     key: 'Template',
     label: 'Template',
     isTitle: true,

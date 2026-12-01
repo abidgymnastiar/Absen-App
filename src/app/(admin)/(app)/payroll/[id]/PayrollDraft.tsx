@@ -15,6 +15,7 @@ import {
   defaultComponents,
   maxRupiah,
   rateFields,
+  resolvePayrollRates,
   rupiah,
   type PayrollComponents,
   type PayrollConfig,
@@ -69,24 +70,7 @@ export default function PayrollDraft({
   initialConfig: PayrollConfig;
   initialVersion: number;
 }) {
-  const [rates, setRates] = useState(() => {
-    if (initialConfig.rates.monthlyBase !== undefined) return initialConfig.rates;
-    const legacyMonthlyBases = new Set(
-      initialConfig.employees
-        .filter(({ employeeId, components }) => {
-          const payType = getEmployeePayType(assignments, employeeId);
-          return (
-            components.monthlyBase > 0 &&
-            (payType === 'BULANAN' || (!payType && components.scheme === 'monthly'))
-          );
-        })
-        .map(({ components }) => components.monthlyBase)
-    );
-    return {
-      ...initialConfig.rates,
-      monthlyBase: legacyMonthlyBases.size === 1 ? [...legacyMonthlyBases][0] : 0,
-    };
-  });
+  const [rates, setRates] = useState(() => resolvePayrollRates(initialConfig, assignments));
   const [adjustments, setAdjustments] = useState(
     () =>
       new Map(initialConfig.employees.map(({ employeeId, components }) => [employeeId, components]))
