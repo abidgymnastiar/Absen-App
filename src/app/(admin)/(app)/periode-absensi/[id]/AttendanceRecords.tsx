@@ -1,15 +1,17 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { LuInfo, LuPencil, LuPlus, LuSearch, LuTrash2 } from 'react-icons/lu';
-import { deleteAttendance, saveAttendance } from '../actions';
+import { LuChevronDown, LuInfo, LuPencil, LuPlus, LuSearch, LuTrash2 } from 'react-icons/lu';
+import { addPeriodEmployee, deleteAttendance, saveAttendance } from '../actions';
 import AttendanceImport from '../AttendanceImport';
 import type { Period } from '../periods';
 
-import { fields, type Attendance } from './attendanceData';
+import { fields, manualEmployeeType, type Attendance } from './attendanceData';
 import AttendanceFields from './AttendanceFields';
 
-type Editor = { mode: 'add' } | { mode: 'view' | 'edit' | 'delete'; record: Attendance };
+type Editor =
+  | { mode: 'add' | 'employee' }
+  | { mode: 'view' | 'edit' | 'delete'; record: Attendance };
 const pageSize = 25;
 
 export default function AttendanceRecords({
@@ -25,6 +27,8 @@ export default function AttendanceRecords({
   const [editor, setEditor] = useState<Editor | null>(null);
   const [error, setError] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
+  const addMenu = useRef<HTMLDetailsElement>(null);
+  const addTrigger = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -45,11 +49,20 @@ export default function AttendanceRecords({
   const currentPage = Math.min(page, pageCount);
   const start = (currentPage - 1) * pageSize;
   const visible = matches.slice(start, start + pageSize);
+  const manualEmployee =
+    editor?.mode === 'employee' ||
+    (editor != null && 'record' in editor && editor.record.attendanceType === manualEmployeeType);
 
   function openEditor(next: Editor, button: HTMLElement) {
     trigger.current = button;
     setError('');
     setEditor(next);
+  }
+
+  function openAddEditor(mode: 'employee' | 'add') {
+    if (!addMenu.current || !addTrigger.current) return;
+    addMenu.current.open = false;
+    openEditor({ mode }, addTrigger.current);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -62,6 +75,13 @@ export default function AttendanceRecords({
       if (editor.mode === 'delete') {
         await deleteAttendance(period.id, editor.record.id);
         if (visible.length === 1) setPage(Math.max(1, currentPage - 1));
+      } else if (editor.mode === 'employee') {
+        if (!(await addPeriodEmployee(period.id, form))) {
+          setError('ID karyawan sudah terdaftar di periode ini.');
+          return;
+        }
+        setQuery(String(form.get('employeeId') ?? ''));
+        setPage(1);
       } else {
         await saveAttendance(period.id, editor.mode === 'edit' ? editor.record.id : null, form);
       }
@@ -75,6 +95,7 @@ export default function AttendanceRecords({
 
   const title = {
     add: 'Tambah Absensi',
+    employee: 'Tambah Karyawan',
     view: 'Detail Absensi',
     edit: 'Edit Absensi',
     delete: 'Hapus Absensi',
@@ -102,13 +123,41 @@ export default function AttendanceRecords({
         </div>
         <div className="flex flex-wrap gap-2">
           <AttendanceImport period={period} />
-          <button
-            type="button"
-            className="btn btn-sm bg-primary text-white"
-            onClick={event => openEditor({ mode: 'add' }, event.currentTarget)}
+          <details
+            ref={addMenu}
+            className="group relative"
+            onKeyDown={event => {
+              if (event.key === 'Escape' && event.currentTarget.open) {
+                event.currentTarget.open = false;
+                addTrigger.current?.focus();
+              }
+            }}
           >
-            <LuPlus className="size-4" aria-hidden="true" /> Tambah Absensi
-          </button>
+            <summary
+              ref={addTrigger}
+              className="btn btn-sm list-none cursor-pointer gap-2 bg-primary text-white [&::-webkit-details-marker]:hidden"
+            >
+              <LuPlus className="size-4" aria-hidden="true" />
+              Tambah
+              <LuChevronDown className="size-4 group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <div className="absolute end-0 top-full z-20 mt-2 w-44 rounded-lg border border-default-200 bg-card p-1 shadow-lg">
+              <button
+                type="button"
+                className="block w-full rounded px-3 py-2 text-start text-sm hover:bg-default-100"
+                onClick={() => openAddEditor('employee')}
+              >
+                Tambah Karyawan
+              </button>
+              <button
+                type="button"
+                className="block w-full rounded px-3 py-2 text-start text-sm hover:bg-default-100"
+                onClick={() => openAddEditor('add')}
+              >
+                Tambah Absensi
+              </button>
+            </div>
+          </details>
         </div>
       </div>
       <div className="overflow-x-auto">
@@ -242,7 +291,9 @@ export default function AttendanceRecords({
             <div className="space-y-3 p-5">
               {editor.mode === 'delete' ? (
                 <p>
-                  Hapus absensi {editor.record.employeeName} pada {editor.record.date}?
+                  {manualEmployee
+                    ? `Hapus karyawan manual ${editor.record.employeeName} dari daftar periode?`
+                    : `Hapus absensi ${editor.record.employeeName} pada ${editor.record.date}?`}
                 </p>
               ) : editor.mode === 'view' ? (
                 <dl className="grid grid-cols-2 gap-3 text-sm">
@@ -254,10 +305,22 @@ export default function AttendanceRecords({
                   ))}
                 </dl>
               ) : (
-                <AttendanceFields
-                  record={editor.mode === 'edit' ? editor.record : undefined}
-                  required={editor.mode === 'add'}
-                />
+                <>
+                  {editor.mode === 'employee' && (
+                    <p className="text-sm text-default-600">
+                      Karyawan akan muncul di Rekap Absensi. Status hadir bisa diisi per tanggal di
+                      rekap.
+                    </p>
+                  )}
+                  {manualEmployee && (
+                    <input type="hidden" name="attendanceType" value={manualEmployeeType} />
+                  )}
+                  <AttendanceFields
+                    record={editor.mode === 'edit' ? editor.record : undefined}
+                    required={editor.mode === 'add' || manualEmployee}
+                    identityOnly={manualEmployee}
+                  />
+                </>
               )}
               {error && (
                 <p role="alert" className="text-sm text-danger">

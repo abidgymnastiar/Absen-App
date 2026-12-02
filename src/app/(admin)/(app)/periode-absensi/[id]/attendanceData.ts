@@ -52,6 +52,8 @@ export const fields = [
 
 export type Attendance = { id: string } & Record<(typeof fields)[number]['key'], string>;
 
+export const manualEmployeeType = 'Karyawan manual';
+
 export type AttendanceHolidaySchedule = { employeeId: string; weekday: number };
 
 export function isScheduledHoliday(date: string, weekday: number | undefined) {

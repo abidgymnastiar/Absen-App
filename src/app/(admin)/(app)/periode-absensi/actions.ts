@@ -4,9 +4,40 @@ import { revalidatePath } from 'next/cache';
 import { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/lib/prisma';
 import { databaseId } from './db';
-import { dailyIndicators, type AttendanceStatus } from './[id]/attendanceData';
+import { dailyIndicators, manualEmployeeType, type AttendanceStatus } from './[id]/attendanceData';
 import { attendanceInput } from './attendanceInput';
 import type { AttendanceOvertime } from './overtime';
+
+export async function addPeriodEmployee(periodId: string, form: FormData) {
+  const dataGroupId = databaseId(periodId);
+  if (!dataGroupId) throw new Error('Periode tidak ditemukan.');
+
+  const identityFields = new Set(['employeeId', 'employeeName', 'site', 'department', 'position']);
+  const data = attendanceInput(key => (identityFields.has(key) ? form.get(key) : null));
+  if (!data.employeeId || !data.employeeName) throw new Error('Isi ID dan nama karyawan.');
+
+  const created = await prisma.$transaction(async transaction => {
+    const groups = await transaction.$queryRaw<{ id: bigint }[]>`
+      SELECT id FROM data_groups WHERE id = ${dataGroupId} FOR UPDATE
+    `;
+    if (!groups.length) throw new Error('Periode tidak ditemukan.');
+    const existing = await transaction.attendanceLog.findFirst({
+      where: { dataGroupId, employeeId: data.employeeId },
+      select: { id: true },
+    });
+    if (existing) return false;
+    await transaction.attendanceLog.create({
+      data: { ...data, dataGroupId, attendanceType: manualEmployeeType },
+    });
+    return true;
+  });
+  if (created) {
+    revalidatePath('/periode-absensi', 'layout');
+    revalidatePath('/payroll', 'layout');
+    revalidatePath('/pengajuan-gaji');
+  }
+  return created;
+}
 
 export async function saveAttendance(periodId: string, recordId: string | null, form: FormData) {
   const dataGroupId = databaseId(periodId);

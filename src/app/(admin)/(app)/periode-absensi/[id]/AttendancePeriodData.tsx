@@ -7,6 +7,7 @@ import {
   getAttendanceScans,
   getDuplicateAttendance,
   isScheduledHoliday,
+  manualEmployeeType,
 } from './attendanceData';
 
 export default function AttendancePeriodData({
@@ -60,7 +61,9 @@ export default function AttendancePeriodData({
         <AttendanceSummaryCards
           employeeCount={employees.size}
           presentEmployeeCount={presentEmployees.size}
-          recordCount={records.length}
+          recordCount={
+            records.filter(record => record.attendanceType !== manualEmployeeType).length
+          }
           recordedDayCount={recordedDays.size}
           duplicateDayCount={duplicateDayCount}
         />
