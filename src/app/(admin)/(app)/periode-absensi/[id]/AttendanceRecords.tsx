@@ -1,8 +1,7 @@
 'use client';
 
-import Link from 'next/link';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { LuFileChartColumn, LuInfo, LuPencil, LuPlus, LuSearch, LuTrash2 } from 'react-icons/lu';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { LuInfo, LuPencil, LuPlus, LuSearch, LuTrash2 } from 'react-icons/lu';
 import { deleteAttendance, saveAttendance } from '../actions';
 import AttendanceImport from '../AttendanceImport';
 import type { Period } from '../periods';
@@ -11,6 +10,7 @@ import { fields, type Attendance } from './attendanceData';
 import AttendanceFields from './AttendanceFields';
 
 type Editor = { mode: 'add' } | { mode: 'view' | 'edit' | 'delete'; record: Attendance };
+const pageSize = 25;
 
 export default function AttendanceRecords({
   period,
@@ -21,6 +21,7 @@ export default function AttendanceRecords({
 }) {
   const [pending, setPending] = useState(false);
   const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [error, setError] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
@@ -30,9 +31,20 @@ export default function AttendanceRecords({
     if (editor && dialog.current && !dialog.current.open) dialog.current.showModal();
   }, [editor]);
 
-  const visible = records.filter(record =>
-    fields.some(({ key }) => record[key].toLowerCase().includes(query.trim().toLowerCase()))
+  const search = query.trim().toLowerCase();
+  const matches = useMemo(
+    () =>
+      search
+        ? records.filter(record =>
+            fields.some(({ key }) => record[key].toLowerCase().includes(search))
+          )
+        : records,
+    [records, search]
   );
+  const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const start = (currentPage - 1) * pageSize;
+  const visible = matches.slice(start, start + pageSize);
 
   function openEditor(next: Editor, button: HTMLElement) {
     trigger.current = button;
@@ -49,6 +61,7 @@ export default function AttendanceRecords({
     try {
       if (editor.mode === 'delete') {
         await deleteAttendance(period.id, editor.record.id);
+        if (visible.length === 1) setPage(Math.max(1, currentPage - 1));
       } else {
         await saveAttendance(period.id, editor.mode === 'edit' ? editor.record.id : null, form);
       }
@@ -81,17 +94,14 @@ export default function AttendanceRecords({
             aria-label="Cari data absensi"
             placeholder="Cari data absensi..."
             value={query}
-            onChange={event => setQuery(event.target.value)}
+            onChange={event => {
+              setQuery(event.target.value);
+              setPage(1);
+            }}
           />
         </div>
         <div className="flex flex-wrap gap-2">
           <AttendanceImport period={period} />
-          <Link
-            href={`/periode-absensi/${period.id}/rekap`}
-            className="btn btn-sm border border-default-200 text-default-700"
-          >
-            <LuFileChartColumn className="size-4" aria-hidden="true" /> Rekap
-          </Link>
           <button
             type="button"
             className="btn btn-sm bg-primary text-white"
@@ -175,10 +185,34 @@ export default function AttendanceRecords({
           </tbody>
         </table>
       </div>
-      <div className="card-footer">
+      <div className="card-footer flex-wrap gap-3">
         <p aria-live="polite" className="text-sm text-default-500">
-          Menampilkan {visible.length} dari {records.length} data
+          Menampilkan {visible.length ? start + 1 : 0}–{start + visible.length} dari{' '}
+          {matches.length} data
         </p>
+        {pageCount > 1 && (
+          <nav aria-label="Halaman data absensi" className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="btn btn-sm border border-default-200 disabled:opacity-50"
+              disabled={currentPage === 1}
+              onClick={() => setPage(currentPage - 1)}
+            >
+              Sebelumnya
+            </button>
+            <span className="text-sm text-default-600">
+              Halaman {currentPage} dari {pageCount}
+            </span>
+            <button
+              type="button"
+              className="btn btn-sm border border-default-200 disabled:opacity-50"
+              disabled={currentPage === pageCount}
+              onClick={() => setPage(currentPage + 1)}
+            >
+              Berikutnya
+            </button>
+          </nav>
+        )}
       </div>
       {!editor && error && (
         <p role="alert" className="px-5 pb-4 text-sm text-danger">

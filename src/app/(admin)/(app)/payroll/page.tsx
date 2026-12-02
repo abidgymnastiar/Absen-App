@@ -70,9 +70,11 @@ export default async function Page() {
                       )}
                     </td>
                     <td className="px-3.5 py-3">
-                      <span className="rounded-full bg-default-100 px-2.5 py-1 text-xs font-medium">
-                        {period.status}
-                      </span>
+                      {period.status !== 'Ditutup' && (
+                        <span className="rounded-full bg-default-100 px-2.5 py-1 text-xs font-medium">
+                          {period.status}
+                        </span>
+                      )}
                     </td>
                     <td className="px-3.5 py-3 text-end">
                       <Link

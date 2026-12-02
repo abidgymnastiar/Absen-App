@@ -2,18 +2,13 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { LuSheet, LuUpload, LuX } from 'react-icons/lu';
 import type { Period } from './periods';
 
-type AttendanceImportProps =
-  | { periods: Period[]; period?: never }
-  | { period: Period; periods?: never };
-
-export default function AttendanceImport({ periods = [], period }: AttendanceImportProps) {
+export default function AttendanceImport({ period }: { period?: Period }) {
   const router = useRouter();
-  const [mode, setMode] = useState<'new' | 'append'>('new');
-  const isAppend = Boolean(period) || mode === 'append';
+  const titleId = useId();
   const [summary, setSummary] = useState<{
     id: string;
     count: number;
@@ -46,8 +41,8 @@ export default function AttendanceImport({ periods = [], period }: AttendanceImp
         return;
       }
       dialog.current?.close();
-      if (isAppend) setSummary(result);
-      else router.push(`/periode-absensi/${result.id}`);
+      if (period) setSummary(result);
+      else router.push(`/periode-absensi?periode=${result.id}`);
       router.refresh();
     } catch {
       setError('File Excel gagal diimpor. Coba lagi.');
@@ -60,7 +55,7 @@ export default function AttendanceImport({ periods = [], period }: AttendanceImp
     <>
       <button
         type="button"
-        className="btn btn-sm bg-primary text-white"
+        className={`btn bg-primary text-white ${period ? 'btn-sm' : 'min-h-10 rounded-lg px-4'}`}
         aria-haspopup="dialog"
         onClick={() => {
           setSummary(null);
@@ -68,7 +63,7 @@ export default function AttendanceImport({ periods = [], period }: AttendanceImp
         }}
       >
         <LuUpload className="me-1 size-3.5" aria-hidden="true" />
-        {period ? 'Impor Scan ke Periode Ini' : 'Impor Scan Absensi'}
+        {period ? 'Impor Scan ke Periode Ini' : 'Tambah Periode Baru'}
       </button>
       {summary && (
         <p role="status" className="order-last basis-full text-sm text-success">
@@ -84,17 +79,16 @@ export default function AttendanceImport({ periods = [], period }: AttendanceImp
         onCancel={event => {
           if (pending) event.preventDefault();
         }}
-        aria-labelledby="attendance-import-title"
+        aria-labelledby={titleId}
         className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-3xl overflow-y-auto rounded-2xl border border-default-200 bg-card p-5 text-default-900 shadow-lg backdrop:bg-black/50 sm:p-6"
         onClose={() => {
           form.current?.reset();
-          setMode('new');
           setFileName('');
           setError('');
         }}
       >
         <div className="mb-6 flex items-start justify-between gap-4">
-          <h2 id="attendance-import-title" className="text-xl font-semibold sm:text-2xl">
+          <h2 id={titleId} className="text-xl font-semibold sm:text-2xl">
             Impor Scan Absensi dari Excel
           </h2>
           <button
@@ -122,76 +116,26 @@ export default function AttendanceImport({ periods = [], period }: AttendanceImp
               </p>
             </div>
           ) : (
-            <fieldset className="flex flex-wrap gap-x-5 gap-y-2" disabled={pending}>
-              <legend className="mb-2 font-semibold">Tujuan impor</legend>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="radio"
-                  className="form-radio"
-                  name="mode"
-                  value="new"
-                  checked={mode === 'new'}
-                  onChange={() => setMode('new')}
-                />
-                Buat periode baru
+            <div>
+              <input type="hidden" name="mode" value="new" />
+              <label htmlFor="attendance-period-name" className="mb-2 block font-semibold">
+                Nama Periode / Kelompok
               </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="radio"
-                  className="form-radio"
-                  name="mode"
-                  value="append"
-                  checked={mode === 'append'}
-                  disabled={!periods.length}
-                  onChange={() => setMode('append')}
-                />
-                Tambahkan ke periode yang ada
-              </label>
-            </fieldset>
+              <input
+                id="attendance-period-name"
+                name="periodName"
+                type="text"
+                className="form-input w-full rounded-full px-4"
+                placeholder="Contoh: Gaji November 2026"
+                aria-describedby="period-name-help"
+                maxLength={150}
+                required
+              />
+              <p id="period-name-help" className="mt-2 text-sm text-default-500">
+                File scan akan disimpan sebagai periode baru.
+              </p>
+            </div>
           )}
-          {!period &&
-            (mode === 'append' ? (
-              <label className="block space-y-2">
-                <span className="block font-semibold">Periode tujuan</span>
-                <select
-                  name="periodId"
-                  className="form-input"
-                  defaultValue=""
-                  required
-                  disabled={pending}
-                >
-                  <option value="">Pilih periode</option>
-                  {periods.map(period => (
-                    <option key={period.id} value={period.id}>
-                      {period.name}
-                      {period.startDate ? ` · ${period.start} – ${period.end}` : ''}
-                    </option>
-                  ))}
-                </select>
-                <span className="block text-sm text-default-500">
-                  Scan dan pegawai dari file ini ditambahkan ke periode yang dipilih.
-                </span>
-              </label>
-            ) : (
-              <div>
-                <label htmlFor="attendance-period-name" className="mb-2 block font-semibold">
-                  Nama Periode / Kelompok
-                </label>
-                <input
-                  id="attendance-period-name"
-                  name="periodName"
-                  type="text"
-                  className="form-input w-full rounded-full px-4"
-                  placeholder="Contoh: Gaji November 2026"
-                  aria-describedby="period-name-help"
-                  maxLength={150}
-                  required
-                />
-                <p id="period-name-help" className="mt-2 text-sm text-default-500">
-                  File scan akan disimpan sebagai periode baru.
-                </p>
-              </div>
-            ))}
 
           <fieldset>
             <legend className="mb-2 font-semibold">File Excel Scan Absensi</legend>
@@ -244,7 +188,7 @@ export default function AttendanceImport({ periods = [], period }: AttendanceImp
             >
               {pending
                 ? 'Mengimpor...'
-                : isAppend
+                : period
                   ? 'Impor ke Periode Ini'
                   : 'Impor dan Buat Periode'}
             </button>

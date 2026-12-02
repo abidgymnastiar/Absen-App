@@ -3,13 +3,12 @@
 import Link from 'next/link';
 import { useRef, useState, type FormEvent } from 'react';
 import {
-  LuCalendarCheck,
   LuCalendarDays,
   LuCalendarClock,
   LuFileChartColumn,
-  LuInfo,
+  LuCheck,
+  LuChevronDown,
   LuPencil,
-  LuSearch,
   LuTrash2,
 } from 'react-icons/lu';
 
@@ -43,18 +42,17 @@ const summaries = [
     icon: LuCalendarClock,
     color: 'text-warning bg-warning/10',
   },
-  {
-    label: 'Ditutup',
-    status: 'Ditutup',
-    icon: LuCalendarCheck,
-    color: 'text-secondary bg-secondary/10',
-  },
 ];
 
-const columns = ['#', 'Nama Periode', 'Tanggal Mulai', 'Tanggal Selesai', 'Status'];
-
-export default function AttendancePeriods({ periods }: { periods: Period[] }) {
+export default function AttendancePeriods({
+  periods,
+  current,
+}: {
+  periods: Period[];
+  current?: Period;
+}) {
   const [search, setSearch] = useState('');
+  const picker = useRef<HTMLDetailsElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
   const [selected, setSelected] = useState<{ period: Period; mode: 'edit' | 'delete' } | null>(
@@ -107,7 +105,7 @@ export default function AttendancePeriods({ periods }: { periods: Period[] }) {
   );
   return (
     <>
-      <div className="grid grid-cols-1 gap-5 mb-5 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-5 mb-5 md:grid-cols-2 lg:grid-cols-3">
         {summaries.map(({ label, status, icon: Icon, color }) => (
           <div key={label} className="card">
             <div className="card-body">
@@ -128,103 +126,115 @@ export default function AttendancePeriods({ periods }: { periods: Period[] }) {
           </div>
         ))}
       </div>
-      <div className="card mb-5">
-        <div className="card-header flex-wrap gap-3">
-          <div className="relative">
-            <LuSearch
-              aria-hidden="true"
-              className="absolute top-1/2 start-3 size-4 -translate-y-1/2 text-default-500 pointer-events-none"
-            />
-            <input
-              type="search"
-              className="ps-11 form-input form-input-sm"
-              placeholder="Cari periode..."
-              aria-label="Cari periode absensi"
-              value={search}
-              onChange={event => setSearch(event.target.value)}
-            />
-          </div>
-          <AttendanceImport periods={periods} />
-        </div>
-        <div className="overflow-x-auto">
-          <table
-            className="min-w-full divide-y divide-default-200"
-            aria-label="Daftar periode absensi"
-          >
-            <thead className="bg-default-150">
-              <tr className="text-sm whitespace-nowrap text-default-500">
-                {columns.map(column => (
-                  <th key={column} scope="col" className="px-3.5 py-3 text-start">
-                    {column}
-                  </th>
-                ))}
-                <th scope="col" className="px-3.5 py-3 text-end">
-                  Action
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-default-200">
-              {filtered.map(period => (
-                <tr key={period.id} className="text-sm text-default-800 whitespace-nowrap">
-                  <td className="px-3.5 py-2.5">{String(period.id).padStart(2, '0')}</td>
-                  <td className="px-3.5 py-2.5">{period.name}</td>
-                  <td className="px-3.5 py-2.5">{period.start}</td>
-                  <td className="px-3.5 py-2.5">{period.end}</td>
-                  <td className="px-3.5 py-2.5">
-                    <span
-                      className={`inline-flex rounded px-2.5 py-0.5 text-xs font-medium ${statusColors[period.status]}`}
-                    >
-                      {period.status}
+      <section className="card mb-5" aria-labelledby="current-attendance-period">
+        <div className="flex flex-col gap-4 rounded-t-xl border-b border-default-200 bg-linear-to-r from-primary/10 to-card px-4 py-5 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <LuCalendarDays className="size-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h2
+                id="current-attendance-period"
+                className="break-words text-lg font-semibold text-heading"
+              >
+                {current?.name ?? 'Belum ada periode'}
+              </h2>
+              {current && (
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-default-600">
+                  {current.startDate && (
+                    <span>
+                      {current.start} – {current.end}
                     </span>
-                  </td>
-                  <td className="px-3.5 py-2.5 text-end">
-                    <Link
-                      href={`/periode-absensi/${period.id}`}
-                      className="btn size-8 bg-primary/20 text-primary hover:bg-primary hover:text-white"
-                      aria-label={`Detail periode ${period.name}`}
+                  )}
+                  {current.status !== 'Ditutup' && (
+                    <span
+                      className={`rounded px-2 py-0.5 text-xs font-medium ${statusColors[current.status]}`}
                     >
-                      <LuInfo className="size-4" aria-hidden="true" />
-                    </Link>
-                    <button
-                      type="button"
-                      className="btn ms-2 size-8 bg-default-200 text-default-700"
-                      aria-label={`Edit periode ${period.name}`}
-                      onClick={() => openPeriodAction(period, 'edit')}
-                    >
-                      <LuPencil className="size-4" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn ms-2 size-8 bg-danger/10 text-danger"
-                      aria-label={`Hapus periode ${period.name}`}
-                      onClick={() => openPeriodAction(period, 'delete')}
-                    >
-                      <LuTrash2 className="size-4" aria-hidden="true" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {filtered.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={columns.length + 1}
-                    className="px-3.5 py-5 text-center text-sm text-default-500"
-                  >
-                    {periods.length
-                      ? 'Periode tidak ditemukan.'
-                      : 'Belum ada periode. Pilih Import untuk menambahkan data absensi.'}
-                  </td>
-                </tr>
+                      {current.status}
+                    </span>
+                  )}
+                </div>
               )}
-            </tbody>
-          </table>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {current && periods.length > 1 && (
+              <details ref={picker} className="group relative w-full sm:w-auto">
+                <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 rounded-lg border border-default-200 bg-card px-3 text-sm font-medium text-heading [&::-webkit-details-marker]:hidden">
+                  Ganti periode
+                  <LuChevronDown className="size-4 group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <div className="absolute inset-x-0 top-full z-30 mt-2 rounded-xl border border-default-200 bg-card p-1.5 shadow-lg sm:start-auto sm:w-72">
+                  <input
+                    type="search"
+                    className="form-input form-input-sm mb-1 w-full"
+                    placeholder="Cari periode..."
+                    aria-label="Cari periode absensi"
+                    value={search}
+                    onChange={event => setSearch(event.target.value)}
+                  />
+                  <ul aria-label="Pilihan periode" className="max-h-60 overflow-auto">
+                    {filtered.map(period => (
+                      <li key={period.id}>
+                        <Link
+                          href={{ pathname: '/periode-absensi', query: { periode: period.id } }}
+                          aria-current={period.id === current.id ? 'true' : undefined}
+                          className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-default-100 aria-[current=true]:bg-primary/10 aria-[current=true]:text-primary"
+                          onClick={() => {
+                            setSearch('');
+                            if (picker.current) {
+                              picker.current.open = false;
+                              picker.current.querySelector('summary')?.focus();
+                            }
+                          }}
+                        >
+                          <span className="min-w-0 break-words">
+                            <span className="block font-medium">{period.name}</span>
+                            <span className="block text-xs text-default-600">
+                              {period.startDate && `${period.start} – ${period.end}`}
+                              {period.status !== 'Ditutup' &&
+                                (period.startDate ? ` · ${period.status}` : period.status)}
+                            </span>
+                          </span>
+                          {period.id === current.id && (
+                            <LuCheck className="size-4 shrink-0" aria-hidden="true" />
+                          )}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  {filtered.length === 0 && (
+                    <p className="px-3 py-2 text-sm text-default-500">Periode tidak ditemukan.</p>
+                  )}
+                </div>
+              </details>
+            )}
+            <AttendanceImport />
+          </div>
         </div>
-        <div className="card-footer">
-          <p className="text-default-500 text-sm" aria-live="polite">
-            Menampilkan <b>{filtered.length}</b> dari <b>{periods.length}</b> periode
-          </p>
-        </div>
-      </div>
+        {current && (
+          <div className="px-4 py-3 sm:px-6">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn btn-sm gap-2 border border-default-200 text-default-700"
+                onClick={() => openPeriodAction(current, 'edit')}
+              >
+                <LuPencil className="size-4" aria-hidden="true" />
+                Ubah Nama
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm gap-2 bg-danger/10 text-danger"
+                onClick={() => openPeriodAction(current, 'delete')}
+              >
+                <LuTrash2 className="size-4" aria-hidden="true" />
+                Hapus Periode
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
       <dialog
         ref={dialog}
         aria-labelledby="period-action-title"
