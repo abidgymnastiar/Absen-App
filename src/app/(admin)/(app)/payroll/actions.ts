@@ -73,5 +73,6 @@ export async function savePayrollDraft(periodId: string, version: number, config
     if (!result.count) throw new Error('Draf sudah berubah. Muat ulang halaman.');
   }
   revalidatePath(`/payroll/${periodId}`);
+  revalidatePath('/payroll');
   return version + 1;
 }
