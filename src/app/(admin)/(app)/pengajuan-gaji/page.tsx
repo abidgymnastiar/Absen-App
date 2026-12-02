@@ -2,7 +2,16 @@ import PageBreadcrumb from '@/components/PageBreadcrumb';
 import { prisma } from '@/lib/prisma';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { LuArrowUpRight, LuCalendarDays, LuCheck, LuChevronDown, LuInfo } from 'react-icons/lu';
+import {
+  LuArrowUpRight,
+  LuCalendarClock,
+  LuCalendarDays,
+  LuCalendarRange,
+  LuCheck,
+  LuChevronDown,
+  LuInfo,
+  LuUsers,
+} from 'react-icons/lu';
 import {
   calculatePayroll,
   defaultComponents,
@@ -49,7 +58,9 @@ const columns = [
 
 const hours = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
 const emptyCell = '—';
-const employmentBpjsContribution = Math.round(5_195_401 * 0.02);
+const bpjsSalaryBase = 5_195_401;
+const employmentBpjsContribution = Math.round(bpjsSalaryBase * 0.02);
+const healthBpjsContribution = Math.round(bpjsSalaryBase * 0.01);
 
 export default async function Page({
   searchParams,
@@ -188,25 +199,51 @@ async function PayrollTable({ periodId }: { periodId: string }) {
     counts[getEmployeePayType(assignments, employeeId) ?? 'UNASSIGNED']++;
   }
   const summary = [
-    ['Total pegawai', employees.length],
-    ['Harian', counts.HARIAN],
-    ['Bulanan', counts.BULANAN],
-    ['Belum ditentukan', counts.UNASSIGNED],
+    {
+      label: 'Total pegawai',
+      count: employees.length,
+      icon: LuUsers,
+      color: 'text-info bg-info/10',
+    },
+    {
+      label: 'Harian',
+      count: counts.HARIAN,
+      icon: LuCalendarDays,
+      color: 'text-success bg-success/10',
+    },
+    {
+      label: 'Bulanan',
+      count: counts.BULANAN,
+      icon: LuCalendarRange,
+      color: 'text-secondary bg-secondary/10',
+    },
+    {
+      label: 'Belum ditentukan',
+      count: counts.UNASSIGNED,
+      icon: LuCalendarClock,
+      color: 'text-warning bg-warning/10',
+    },
   ] as const;
 
   return (
     <>
-      <dl className="grid grid-cols-2 gap-2 px-4 py-4 sm:grid-cols-4 sm:gap-3 sm:px-6">
-        {summary.map(([label, count]) => (
-          <div
-            key={label}
-            className="rounded-xl border border-default-200 bg-default-50 px-3 py-3 sm:px-4"
-          >
-            <dt className="text-sm text-default-600">{label}</dt>
-            <dd className="mt-1 text-xl font-semibold tabular-nums text-heading">{count}</dd>
+      <div className="grid grid-cols-1 gap-5 px-4 py-5 sm:px-6 md:grid-cols-2 lg:grid-cols-4">
+        {summary.map(({ label, count, icon: Icon, color }) => (
+          <div key={label} className="card">
+            <div className="card-body flex items-center gap-3">
+              <span className={`btn ${color} flex size-12 shrink-0 items-center justify-center`}>
+                <Icon size={24} aria-hidden="true" />
+              </span>
+              <dl className="flex min-w-0 flex-col">
+                <dt className="text-default-500">{label}</dt>
+                <dd className="order-first mb-1 text-base font-semibold text-heading tabular-nums">
+                  {count}
+                </dd>
+              </dl>
+            </div>
           </div>
         ))}
-      </dl>
+      </div>
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 px-4 pb-3 sm:px-6">
         <div className="min-w-0">
           <h3 className="font-semibold text-heading">Rincian gaji pegawai</h3>
@@ -249,6 +286,7 @@ async function PayrollTable({ periodId }: { periodId: string }) {
                 { ...saved, scheme },
                 payType === 'BULANAN' ? employee.potDays : undefined
               );
+              const takeHomePay = result.net - employmentBpjsContribution - healthBpjsContribution;
               const values = [
                 index + 1,
                 employeeId,
@@ -264,10 +302,10 @@ async function PayrollTable({ periodId }: { periodId: string }) {
                 rupiah.format(result.baseSubtotal - result.deductions),
                 rupiah.format(result.net),
                 rupiah.format(employmentBpjsContribution),
+                rupiah.format(healthBpjsContribution),
                 emptyCell,
                 emptyCell,
-                emptyCell,
-                rupiah.format(result.net),
+                rupiah.format(takeHomePay),
                 emptyCell,
                 emptyCell,
                 emptyCell,
@@ -302,8 +340,8 @@ async function PayrollTable({ periodId }: { periodId: string }) {
       <p className="flex items-start gap-2 px-4 py-3 text-xs text-default-600 sm:px-6">
         <LuInfo className="size-4 shrink-0" aria-hidden="true" />
         <span>
-          Gaji diterima mengikuti hasil draf. BPJS Kesehatan, potongan produksi, NIK, dan data
-          rekening yang belum tersedia ditandai dengan tanda pisah.
+          Gaji diterima dihitung setelah potongan BPJS. Potongan produksi yang belum tersedia
+          dihitung Rp0. Data yang belum tersedia ditandai dengan tanda pisah.
         </span>
       </p>
     </>

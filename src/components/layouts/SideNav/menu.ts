@@ -34,31 +34,31 @@ export type MenuItemType = {
 };
 
 export const menuItemsData: MenuItemType[] = [
-  {
-    key: 'Overview',
-    label: 'Overview',
-    isTitle: true,
-  },
-  {
-    key: 'Dashboards',
-    label: 'Dashboards',
-    icon: LuMonitorDot,
-    children: [
-      { key: 'Analytics', label: 'Analytics', href: '/analytics' },
-      { key: 'Ecommerce', label: 'Ecommerce', href: '/index' },
-      { key: 'Email', label: 'Email', href: '/email' },
-      { key: 'HR', label: 'HR', href: '/hr' },
-    ],
-  },
-  {
-    key: 'Landing Page',
-    label: 'Landing Page',
-    icon: LuPictureInPicture2,
-    children: [
-      { key: 'One Page', label: 'One Page', href: '/onepage-landing', target: '_blank' },
-      { key: 'Product', label: 'Product', href: '/product-landing', target: '_blank' },
-    ],
-  },
+  // {
+  //   key: 'Overview',
+  //   label: 'Overview',
+  //   isTitle: true,
+  // },
+  // {
+  //   key: 'Dashboards',
+  //   label: 'Dashboards',
+  //   icon: LuMonitorDot,
+  //   children: [
+  //     { key: 'Analytics', label: 'Analytics', href: '/analytics' },
+  //     { key: 'Ecommerce', label: 'Ecommerce', href: '/index' },
+  //     { key: 'Email', label: 'Email', href: '/email' },
+  //     { key: 'HR', label: 'HR', href: '/hr' },
+  //   ],
+  // },
+  // {
+  //   key: 'Landing Page',
+  //   label: 'Landing Page',
+  //   icon: LuPictureInPicture2,
+  //   children: [
+  //     { key: 'One Page', label: 'One Page', href: '/onepage-landing', target: '_blank' },
+  //     { key: 'Product', label: 'Product', href: '/product-landing', target: '_blank' },
+  //   ],
+  // },
   {
     key: 'Absensi & Payroll',
     label: 'Absensi & Penggajian',
