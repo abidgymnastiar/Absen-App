@@ -2,7 +2,7 @@ import { revalidatePath } from 'next/cache';
 import { read, SSF, utils } from 'xlsx';
 import { prisma } from '@/lib/prisma';
 import { attendanceInput } from '../attendanceInput';
-import { fields } from '../[id]/attendanceData';
+import { fields, manualEmployeeType } from '../[id]/attendanceData';
 import { databaseId } from '../db';
 
 const aliases = {
@@ -138,6 +138,18 @@ function scanKey(scan: {
   ]);
 }
 
+function employeeNameKey(name: string | null) {
+  return name?.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase() ?? '';
+}
+
+function indexEmployeeName(index: Map<string, Set<string>>, name: string | null, id: string) {
+  const key = employeeNameKey(name);
+  if (!key) return;
+  const ids = index.get(key) ?? new Set<string>();
+  ids.add(id);
+  index.set(key, ids);
+}
+
 export async function POST(request: Request) {
   let groupName: string;
   let destinationId: bigint | null = null;
@@ -180,6 +192,7 @@ export async function POST(request: Request) {
         let dataGroupId: bigint;
         let newLogs = logs;
         let newEmployeeCount = new Set(logs.map(log => log.employeeId)).size;
+        const recoveredIds = new Map<string, string>();
         if (destinationId !== null) {
           // Serialize uploads into the same period so retries cannot insert the same scan twice.
           const groups = await transaction.$queryRaw<{ id: bigint }[]>`
@@ -190,20 +203,152 @@ export async function POST(request: Request) {
           const existing = await transaction.attendanceLog.findMany({
             where: { dataGroupId },
             select: {
+              id: true,
               employeeId: true,
+              employeeName: true,
+              site: true,
+              department: true,
+              position: true,
               attendanceDate: true,
               scanTime: true,
               attendanceType: true,
             },
           });
           const employeeIds = new Set(existing.map(log => log.employeeId));
-          const scanned = new Set(existing.map(scanKey));
-          newLogs = logs.filter(log => {
+          const existingNames = new Map<string, Set<string>>();
+          const existingById = new Map<string, typeof existing>();
+          const incomingNames = new Map<string, Set<string>>();
+          const incomingIds = new Map<string, Set<string>>();
+          const manualEmployees = new Map(
+            existing
+              .filter(log => log.employeeId && log.attendanceType === manualEmployeeType)
+              .map(log => [log.employeeId, log])
+          );
+
+          for (const log of existing) {
+            if (!log.employeeId) continue;
+            indexEmployeeName(existingNames, log.employeeName, log.employeeId);
+            const entries = existingById.get(log.employeeId) ?? [];
+            entries.push(log);
+            existingById.set(log.employeeId, entries);
+          }
+          for (const log of logs) {
+            indexEmployeeName(incomingNames, log.employeeName, log.employeeId);
+            const names = incomingIds.get(log.employeeId) ?? new Set<string>();
+            names.add(employeeNameKey(log.employeeName));
+            incomingIds.set(log.employeeId, names);
+          }
+
+          const scanKeys = new Set(existing.map(scanKey));
+          for (const log of logs) {
+            const { employeeId } = log;
+            const name = employeeNameKey(log.employeeName);
+            const matchingIds = existingNames.get(name);
+            if (
+              recoveredIds.has(employeeId) ||
+              manualEmployees.has(employeeId) ||
+              matchingIds?.size !== 2 ||
+              !matchingIds.has(employeeId) ||
+              incomingNames.get(name)?.size !== 1 ||
+              incomingIds.get(employeeId)?.size !== 1 ||
+              !scanKeys.has(scanKey(log))
+            )
+              continue;
+
+            const manualId = [...matchingIds].find(id => id !== employeeId);
+            const manual = manualId && manualEmployees.get(manualId);
+            const importedEntries = existingById.get(employeeId);
+            if (
+              !manualId ||
+              !manual ||
+              incomingIds.has(manualId) ||
+              !importedEntries?.every(
+                entry =>
+                  employeeNameKey(entry.employeeName) === name &&
+                  (['site', 'department', 'position'] as const).every(
+                    field =>
+                      !entry[field]?.trim() ||
+                      !manual[field]?.trim() ||
+                      employeeNameKey(entry[field]) === employeeNameKey(manual[field])
+                  )
+              )
+            )
+              continue;
+
+            // Keep existing settings attached to their ID when an automatic merge is unsafe.
+            const where = { dataGroupId, employeeId };
+            const [correction, holiday, overtime, payType, draft] = await Promise.all([
+              transaction.attendanceCorrection.findFirst({ where }),
+              transaction.attendanceHolidaySchedule.findFirst({ where }),
+              transaction.attendanceOvertime.findFirst({ where }),
+              transaction.periodEmployeePayType.findFirst({ where }),
+              transaction.payrollDraft.findUnique({ where: { dataGroupId } }),
+            ]);
+            const config = draft?.config as { employees?: { employeeId?: string }[] } | null;
+            if (
+              correction ||
+              holiday ||
+              overtime ||
+              payType ||
+              (Array.isArray(config?.employees) &&
+                config.employees.some(entry => entry?.employeeId === employeeId))
+            )
+              continue;
+
+            await transaction.attendanceLog.updateMany({
+              where: { dataGroupId, id: { in: importedEntries.map(entry => entry.id) } },
+              data: { employeeId: manualId },
+            });
+            recoveredIds.set(employeeId, manualId);
+          }
+
+          const profiles = new Map<
+            bigint,
+            Pick<(typeof logs)[number], 'employeeName' | 'site' | 'department' | 'position'>
+          >();
+          const scanned = new Set(
+            existing.map(log =>
+              scanKey({
+                ...log,
+                employeeId: recoveredIds.get(log.employeeId ?? '') ?? log.employeeId,
+              })
+            )
+          );
+          newLogs = logs.flatMap(log => {
+            const name = employeeNameKey(log.employeeName);
+            // An exact ID takes priority. Only match a different ID to a unique manual employee.
+            let manual = manualEmployees.get(recoveredIds.get(log.employeeId) ?? log.employeeId);
+            const matchingIds = existingNames.get(name);
+            if (
+              !employeeIds.has(log.employeeId) &&
+              matchingIds?.size === 1 &&
+              incomingNames.get(name)?.size === 1 &&
+              incomingIds.get(log.employeeId)?.size === 1
+            ) {
+              const [matchingId] = matchingIds;
+              if (!incomingIds.has(matchingId)) manual = manualEmployees.get(matchingId);
+            }
+            if (manual?.employeeId && employeeNameKey(manual.employeeName) === name) {
+              const previous = profiles.get(manual.id) ?? manual;
+              const profile = {
+                employeeName: log.employeeName,
+                site: log.site || previous.site || '',
+                department: log.department || previous.department || '',
+                position: log.position || previous.position || '',
+              };
+              profiles.set(manual.id, profile);
+              log = { ...log, ...profile, employeeId: manual.employeeId };
+            }
+
             const key = scanKey(log);
-            if (scanned.has(key)) return false;
+            if (scanned.has(key)) return [];
             scanned.add(key);
-            return true;
+            return [log];
           });
+
+          for (const [id, profile] of profiles) {
+            await transaction.attendanceLog.update({ where: { id }, data: profile });
+          }
           newEmployeeCount = new Set(
             newLogs.filter(log => !employeeIds.has(log.employeeId)).map(log => log.employeeId)
           ).size;
@@ -222,6 +367,7 @@ export async function POST(request: Request) {
           count: newLogs.length,
           skipped: logs.length - newLogs.length,
           newEmployeeCount,
+          mergedEmployeeCount: recoveredIds.size,
         };
       },
       { timeout: 30_000 }
@@ -229,6 +375,8 @@ export async function POST(request: Request) {
     if (!result)
       return Response.json({ error: 'Periode tujuan tidak ditemukan.' }, { status: 404 });
     revalidatePath('/periode-absensi', 'layout');
+    revalidatePath('/payroll', 'layout');
+    revalidatePath('/pengajuan-gaji');
     return Response.json(result, { status: destinationId === null ? 201 : 200 });
   } catch (error) {
     console.error('Gagal menyimpan impor absensi', error);

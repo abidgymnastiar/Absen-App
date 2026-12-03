@@ -61,6 +61,7 @@ export default function AttendanceSummary({
   period,
   records,
   corrections,
+  permissionNotes,
   holidaySchedules,
   overtimeEntries,
   assignments,
@@ -68,6 +69,7 @@ export default function AttendanceSummary({
   period: Period;
   records: Attendance[];
   corrections: Record<string, AttendanceStatus>;
+  permissionNotes: Record<string, string>;
   holidaySchedules: AttendanceHolidaySchedule[];
   overtimeEntries: AttendanceOvertime[];
   assignments: EmployeePayTypes;
@@ -550,6 +552,11 @@ export default function AttendanceSummary({
                               type="button"
                               className="inline-flex min-h-8 max-w-20 cursor-pointer items-center gap-1 whitespace-normal break-words rounded px-1 text-xs leading-tight text-default-700 hover:bg-default-100 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
                               aria-haspopup="dialog"
+                              title={
+                                status === dailyIndicators.I.status
+                                  ? permissionNotes[dayKey]
+                                  : undefined
+                              }
                               aria-label={`Edit absensi ${employee.name} pada ${date}, ${hasRegularOvertime ? overtimeLabels.LB : `${status || 'Belum tercatat'}${hasOvertime ? ', ada lembur' : ''}`}`}
                               onClick={event => {
                                 editButton.current = event.currentTarget;
@@ -697,6 +704,7 @@ export default function AttendanceSummary({
           type={selection.type}
           monthly={getEmployeePayType(assignments, selection.employeeId) === 'BULANAN'}
           correction={corrections[attendanceDayKey(selection.employeeId, selection.date)]}
+          permissionNote={permissionNotes[attendanceDayKey(selection.employeeId, selection.date)]}
           scans={scansByEmployee.get(selection.employeeId)?.get(selection.date)}
           scheduledHoliday={isScheduledHoliday(
             selection.date,

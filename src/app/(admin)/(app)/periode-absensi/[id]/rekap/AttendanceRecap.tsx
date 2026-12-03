@@ -12,7 +12,7 @@ export default async function AttendanceRecap({
   settings: boolean;
   embedded?: boolean;
 }) {
-  const { period, records, corrections, holidaySchedules } = data;
+  const { period, records, corrections, holidaySchedules, permissionNotes } = data;
 
   const dataGroupId = BigInt(period.id);
   const assignments = await getEmployeePayTypes(dataGroupId);
@@ -46,6 +46,7 @@ export default async function AttendanceRecap({
         period={period}
         records={records}
         corrections={corrections}
+        permissionNotes={permissionNotes}
         holidaySchedules={holidaySchedules}
         overtimeEntries={overtimeEntries}
         assignments={assignments}

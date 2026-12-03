@@ -60,6 +60,7 @@ model AttendanceCorrection {
   employeeId  String           @map("employee_id") @db.VarChar(50)
   date        DateTime         @map("attendance_date") @db.Date
   status      AttendanceStatus
+  note        String?          @db.VarChar(500)
 
   @@id([dataGroupId, employeeId, date])
   @@map("attendance_corrections")

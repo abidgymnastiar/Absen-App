@@ -122,9 +122,18 @@ export async function saveAttendanceCorrection(
   periodId: string,
   employeeId: string,
   date: string,
-  status: AttendanceStatus | null
+  status: AttendanceStatus | null,
+  note = ''
 ) {
-  await updateAttendanceCorrections(periodId, [{ employeeId, date }], status);
+  if (typeof note !== 'string' || note.trim().length > 500) {
+    throw new Error('Keterangan izin maksimal 500 karakter.');
+  }
+  await updateAttendanceCorrections(
+    periodId,
+    [{ employeeId, date }],
+    status,
+    status === 'I' ? note.trim() || null : null
+  );
 }
 
 type AttendanceDay = { employeeId: string; date: string };
@@ -189,7 +198,8 @@ export async function saveAttendanceHolidays(
 async function updateAttendanceCorrections(
   periodId: string,
   days: AttendanceDay[],
-  status: AttendanceStatus | null
+  status: AttendanceStatus | null,
+  note: string | null
 ) {
   const dataGroupId = databaseId(periodId);
   if (
@@ -257,12 +267,13 @@ async function updateAttendanceCorrections(
     }
 
     const values = entries.map(
-      ({ employeeId, date }) => Prisma.sql`(${dataGroupId}, ${employeeId}, ${date}, ${status})`
+      ({ employeeId, date }) =>
+        Prisma.sql`(${dataGroupId}, ${employeeId}, ${date}, ${status}, ${note})`
     );
     await prisma.$executeRaw`
-      INSERT INTO attendance_corrections (data_group_id, employee_id, attendance_date, status)
+      INSERT INTO attendance_corrections (data_group_id, employee_id, attendance_date, status, note)
       VALUES ${Prisma.join(values)}
-      ON DUPLICATE KEY UPDATE status = ${status}
+      ON DUPLICATE KEY UPDATE status = ${status}, note = ${note}
     `;
   }
   revalidatePath('/periode-absensi', 'layout');

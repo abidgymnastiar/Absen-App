@@ -83,7 +83,7 @@ export async function getPeriod(id: string) {
     where: { id: groupId },
     include: {
       attendanceHolidaySchedules: { select: { employeeId: true, weekday: true } },
-      attendanceCorrections: { select: { employeeId: true, date: true, status: true } },
+      attendanceCorrections: { select: { employeeId: true, date: true, status: true, note: true } },
       attendanceLogs: { orderBy: [{ attendanceDate: 'asc' }, { scanTime: 'asc' }, { id: 'asc' }] },
     },
   });
@@ -93,6 +93,13 @@ export async function getPeriod(id: string) {
     period: toPeriod(group, dated[0]?.attendanceDate ?? null, dated.at(-1)?.attendanceDate ?? null),
     records: group.attendanceLogs.map(toAttendance),
     holidaySchedules: group.attendanceHolidaySchedules,
+    permissionNotes: Object.fromEntries(
+      group.attendanceCorrections.flatMap(({ employeeId, date, status, note }) =>
+        status === 'I' && note
+          ? [[attendanceDayKey(employeeId, date.toISOString().slice(0, 10)), note] as const]
+          : []
+      )
+    ),
     corrections: Object.fromEntries(
       group.attendanceCorrections.map(({ employeeId, date, status }) => [
         attendanceDayKey(employeeId, date.toISOString().slice(0, 10)),

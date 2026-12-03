@@ -14,6 +14,7 @@ export default function AttendanceImport({ period }: { period?: Period }) {
     count: number;
     skipped: number;
     newEmployeeCount: number;
+    mergedEmployeeCount: number;
   } | null>(null);
   const [pending, setPending] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -69,6 +70,8 @@ export default function AttendanceImport({ period }: { period?: Period }) {
         <p role="status" className="order-last basis-full text-sm text-success">
           {summary.newEmployeeCount} pegawai baru · {summary.count} scan ditambahkan ·{' '}
           {summary.skipped} scan sama dilewati.{' '}
+          {summary.mergedEmployeeCount > 0 &&
+            `${summary.mergedEmployeeCount} karyawan duplikat digabung. `}
           <Link href={`/periode-absensi/${summary.id}/rekap`} className="font-medium underline">
             Lihat rekap
           </Link>
@@ -113,6 +116,9 @@ export default function AttendanceImport({ period }: { period?: Period }) {
               <p className="mt-1 text-default-600">
                 Unggah file scan susulan. Tanggal yang lebih baru akan memperpanjang rentang
                 periode.
+              </p>
+              <p className="mt-1 text-default-600">
+                Karyawan manual dengan nama yang cocok dan unik akan memakai ID yang sudah ada.
               </p>
             </div>
           ) : (

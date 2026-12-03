@@ -30,6 +30,7 @@ export default function AttendanceDayDialog({
   date,
   type,
   correction,
+  permissionNote,
   monthly,
   scheduledHoliday,
   scans,
@@ -46,6 +47,7 @@ export default function AttendanceDayDialog({
   date: string;
   type?: string;
   correction?: AttendanceStatus;
+  permissionNote?: string;
   monthly: boolean;
   scheduledHoliday: boolean;
   scans?: AttendanceDayScans;
@@ -66,6 +68,9 @@ export default function AttendanceDayDialog({
   const backdropDismiss = useDialogBackdropDismiss(pending);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [permissionDraft, setPermissionDraft] = useState<string | null>(null);
+  const note = permissionDraft ?? permissionNote ?? '';
+  const noteChanged = note.trim() !== (permissionNote ?? '');
   const [overtimeToDelete, setOvertimeToDelete] = useState<OvertimeType | null>(null);
   const [deleteError, setDeleteError] = useState('');
   const regularOvertime = overtimeEntries.find(entry => entry.type === 'LB');
@@ -172,14 +177,21 @@ export default function AttendanceDayDialog({
     }
   }
 
-  async function changeStatus(status: AttendanceStatus | null) {
+  async function changeStatus(status: AttendanceStatus | null, description = '') {
     if (pending) return;
     setPending(true);
     setError('');
     setMessage('');
     try {
-      await saveAttendanceCorrection(periodId, employeeId, date, status);
-      setMessage('Status harian tersimpan.');
+      await saveAttendanceCorrection(periodId, employeeId, date, status, description);
+      setPermissionDraft(null);
+      setMessage(
+        status === 'I'
+          ? correction === 'I'
+            ? 'Keterangan izin tersimpan.'
+            : 'Izin tersimpan.'
+          : 'Status harian tersimpan.'
+      );
     } catch {
       setError('Status gagal disimpan. Coba lagi.');
     } finally {
@@ -356,7 +368,7 @@ export default function AttendanceDayDialog({
                           type="button"
                           className={`btn btn-sm ${color} ${correction === code ? 'ring-2 ring-primary ring-offset-1' : ''}`}
                           aria-pressed={correction === code}
-                          disabled={pending || !employeeId}
+                          disabled={pending || !employeeId || (code === 'I' && correction === 'I')}
                           onClick={() => changeStatus(code)}
                         >
                           {code} · {monthly && code === 'H' ? 'Hadir' : label}
@@ -374,6 +386,35 @@ export default function AttendanceDayDialog({
                       </button>
                     )}
                   </div>
+                  {correction === 'I' && (
+                    <form
+                      className="space-y-2"
+                      onSubmit={event => {
+                        event.preventDefault();
+                        if (noteChanged) void changeStatus('I', note);
+                      }}
+                    >
+                      <label className="block space-y-1 text-sm">
+                        <span>Keterangan izin (opsional)</span>
+                        <textarea
+                          name="note"
+                          className="form-input"
+                          rows={2}
+                          maxLength={500}
+                          value={note}
+                          onChange={event => setPermissionDraft(event.target.value)}
+                          disabled={pending}
+                        />
+                      </label>
+                      <button
+                        type="submit"
+                        className="btn btn-sm bg-primary text-white"
+                        disabled={pending || !noteChanged}
+                      >
+                        Simpan keterangan
+                      </button>
+                    </form>
+                  )}
                   {monthly && correction !== undefined && (
                     <button
                       type="button"
