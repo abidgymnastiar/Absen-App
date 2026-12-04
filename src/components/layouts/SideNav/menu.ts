@@ -4,7 +4,6 @@ import {
   LuFileText,
   LuLayoutPanelLeft,
   LuLock,
-  LuSquareUserRound,
   LuWallet,
 } from 'react-icons/lu';
 
@@ -81,12 +80,6 @@ export const menuItemsData: MenuItemType[] = [
   //   icon: LuMessagesSquare,
   //   href: '/chat',
   // },
-  {
-    key: 'Calendar',
-    label: 'Calendar',
-    icon: LuCalendar1,
-    href: '/calendar',
-  },
   // {
   //   key: 'Email',
   //   label: 'Email',
@@ -115,25 +108,6 @@ export const menuItemsData: MenuItemType[] = [
   //     { key: 'Sellers', label: 'Sellers', href: '/sellers' },
   //   ],
   // },
-  {
-    key: 'Invoice',
-    label: 'Invoice',
-    icon: LuFileText,
-    children: [
-      { key: 'Overview', label: 'Overview', href: '/overview' },
-      { key: 'List Invoice', label: 'List Invoice', href: '/list' },
-      { key: 'Add Invoice', label: 'Add Invoice', href: '/add-new' },
-    ],
-  },
-  {
-    key: 'Users',
-    label: 'Users',
-    icon: LuSquareUserRound,
-    children: [
-      { key: 'List View', label: 'List View', href: '/users-list' },
-      { key: 'Grid View', label: 'Grid View', href: '/users-grid' },
-    ],
-  },
   {
     key: 'Extra',
     label: 'Extra',
