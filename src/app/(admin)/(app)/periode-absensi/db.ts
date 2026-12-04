@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import type { AttendanceLog, DataGroup } from '@/generated/prisma/client';
+import type { AttendanceLog, DataGroup } from '@prisma/client';
 import { attendanceDayKey, type Attendance } from './[id]/attendanceData';
 import type { Period } from './periods';
 import type { EmployeePayTypes } from './payTypes';

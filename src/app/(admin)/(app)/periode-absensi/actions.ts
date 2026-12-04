@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { Prisma } from '@/generated/prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { databaseId } from './db';
 import { dailyIndicators, manualEmployeeType, type AttendanceStatus } from './[id]/attendanceData';

@@ -7,7 +7,6 @@ import listPlugin from '@fullcalendar/list';
 import interactionPlugin, { DateClickArg, Draggable } from '@fullcalendar/interaction';
 
 import EventModal from './EventModal';
-import { getDefaultEvents } from './calendarEvents';
 import ExternalEvents from './Events';
 
 const CalendarApp: React.FC = () => {
@@ -46,7 +45,6 @@ const CalendarApp: React.FC = () => {
         center: 'title',
         right: 'dayGridMonth,timeGridWeek,timeGridDay,listMonth',
       },
-      // events: getDefaultEvents(),
       dateClick: info => {
         setShowModal(true);
         setSelectedEvent(null);

@@ -499,7 +499,8 @@ export const getSubscriptionDistribution = (): ApexOptions => ({
   colors: ['#2b7fff', '#f97316', '#00c951', '#facc15', '#a855f7'],
   legend: {
     formatter: function (val, opts) {
-      return val + ' - ' + opts.w.globals.series[opts.seriesIndex];
+      const value = opts?.w?.globals?.series?.[opts.seriesIndex];
+      return value == null ? val : `${val} - ${value}`;
     },
 
     position: 'bottom',

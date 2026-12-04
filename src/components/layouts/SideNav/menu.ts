@@ -1,24 +1,5 @@
 import type { IconType } from 'react-icons/lib';
-import {
-  LuCalendar1,
-  LuCircuitBoard,
-  LuClipboardList,
-  LuCodesandbox,
-  LuFileText,
-  LuFingerprint,
-  LuLayoutPanelLeft,
-  LuLock,
-  LuMail,
-  LuMessagesSquare,
-  LuMonitorDot,
-  LuPackage,
-  LuPictureInPicture2,
-  LuShare2,
-  LuShieldCheck,
-  LuShoppingBag,
-  LuSquareUserRound,
-  LuWallet,
-} from 'react-icons/lu';
+import { LuCalendar1, LuCircuitBoard, LuFileText, LuWallet } from 'react-icons/lu';
 
 export type MenuItemType = {
   key: string;

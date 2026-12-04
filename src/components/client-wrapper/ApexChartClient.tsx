@@ -1,14 +1,15 @@
 'use client';
-import { ApexOptions } from 'apexcharts';
+import type { ApexOptions } from 'apexcharts';
 import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
+import type { Props as ReactApexChartProps } from 'react-apexcharts';
 
 const ReactApexChart = dynamic(() => import('react-apexcharts'), {
   ssr: false,
 });
 
 type PropsType = {
-  type?: ApexChart['type'];
+  type?: ReactApexChartProps['type'];
   height?: number | string;
   width?: number | string;
   getOptions: () => ApexOptions;

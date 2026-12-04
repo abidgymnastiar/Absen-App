@@ -1,4 +1,4 @@
-import { PrismaClient } from '@/generated/prisma/client';
+import { PrismaClient } from '@prisma/client';
 
 const globalPrisma = globalThis as typeof globalThis & { prisma?: PrismaClient };
 

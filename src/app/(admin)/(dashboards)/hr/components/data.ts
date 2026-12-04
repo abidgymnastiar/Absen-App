@@ -204,7 +204,7 @@ export const getApplicationReceivedChart = (): ApexOptions => ({
     intersect: false,
     y: {
       formatter: function (y) {
-        if (typeof y !== 'undefined') {
+        if (y != null) {
           return y.toFixed(0) + ' points';
         }
         return y;
