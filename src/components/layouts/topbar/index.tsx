@@ -20,7 +20,6 @@ import ThemeModeToggle from './ThemeModeToggle';
 import {
   LuBellRing,
   LuClock,
-  LuGem,
   LuHeart,
   LuLogOut,
   LuMail,
@@ -190,7 +189,6 @@ const profileMenu: ProfileMenuItem[] = [
     badge: '15',
   },
   { icon: <LuMessagesSquare className="size-4" />, label: 'Chat', href: '/chat' },
-  { icon: <LuGem className="size-4" />, label: 'Upgrade Pro', href: '/pricing' },
   { divider: true },
   {
     icon: <LuLogOut className="size-4" />,
