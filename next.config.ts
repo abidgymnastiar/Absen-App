@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: '/',
-        destination: '/analytics',
+        destination: '/periode-absensi',
         permanent: false,
       },
     ];

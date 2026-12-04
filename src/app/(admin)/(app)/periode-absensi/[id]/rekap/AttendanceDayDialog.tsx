@@ -386,7 +386,7 @@ export default function AttendanceDayDialog({
                       </button>
                     )}
                   </div>
-                  {correction === 'I' && (
+                  {correction === 'I' && permissionDraft !== null && (
                     <form
                       className="space-y-2"
                       onSubmit={event => {
@@ -406,14 +406,75 @@ export default function AttendanceDayDialog({
                           disabled={pending}
                         />
                       </label>
-                      <button
-                        type="submit"
-                        className="btn btn-sm bg-primary text-white"
-                        disabled={pending || !noteChanged}
-                      >
-                        Simpan keterangan
-                      </button>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          className="btn btn-sm border border-default-200"
+                          disabled={pending}
+                          onClick={() => {
+                            setPermissionDraft(null);
+                            setError('');
+                          }}
+                        >
+                          Batal
+                        </button>
+                        <button
+                          type="submit"
+                          className="btn btn-sm bg-primary text-white"
+                          disabled={pending || !noteChanged}
+                        >
+                          Simpan keterangan
+                        </button>
+                      </div>
                     </form>
+                  )}
+                  {correction === 'I' && permissionDraft === null && (
+                    <div className="overflow-hidden rounded-md border border-default-200">
+                      <table className="w-full table-fixed text-sm">
+                        <thead className="bg-default-100 text-default-700">
+                          <tr>
+                            <th scope="col" className="px-3 py-2 text-start">
+                              Keterangan izin
+                            </th>
+                            <th scope="col" className="w-28 px-3 py-2 text-end">
+                              Aksi
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td className="whitespace-pre-wrap break-words px-3 py-2">
+                              {permissionNote || '—'}
+                            </td>
+                            <td className="px-3 py-2 text-end">
+                              <button
+                                type="button"
+                                className="btn btn-sm border border-default-200"
+                                disabled={pending}
+                                aria-label={
+                                  permissionNote ? 'Edit keterangan izin' : 'Tambah keterangan izin'
+                                }
+                                onClick={() => {
+                                  setMessage('');
+                                  setError('');
+                                  setPermissionDraft(permissionNote ?? '');
+                                }}
+                              >
+                                {permissionNote ? (
+                                  <>
+                                    <LuPencil className="size-4" aria-hidden="true" /> Edit
+                                  </>
+                                ) : (
+                                  <>
+                                    <LuPlus className="size-4" aria-hidden="true" /> Tambah
+                                  </>
+                                )}
+                              </button>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
                   )}
                   {monthly && correction !== undefined && (
                     <button
