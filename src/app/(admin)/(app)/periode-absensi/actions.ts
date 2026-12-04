@@ -392,5 +392,4 @@ export async function saveEmployeePayTypes(
   revalidatePath(`/periode-absensi/${periodId}/rekap`);
   revalidatePath('/periode-absensi');
   revalidatePath(`/payroll/${periodId}`);
-  revalidatePath('/employee');
 }

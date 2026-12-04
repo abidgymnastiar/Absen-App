@@ -1,11 +1,9 @@
 import type { IconType } from 'react-icons/lib';
 import {
   LuCalendar1,
-  LuCircuitBoard,
   LuFileText,
   LuLayoutPanelLeft,
   LuLock,
-  LuShare2,
   LuSquareUserRound,
   LuWallet,
 } from 'react-icons/lu';
@@ -118,60 +116,6 @@ export const menuItemsData: MenuItemType[] = [
   //   ],
   // },
   {
-    key: 'HR Management',
-    label: 'HR Management',
-    icon: LuCircuitBoard,
-    children: [
-      { key: 'Employee List', label: 'Employee List', href: '/employee' },
-      { key: 'Holidays', label: 'Holidays', href: '/holidays' },
-      {
-        key: 'Leave Manage',
-        label: 'Leave Manage',
-        href: '#',
-        children: [
-          { key: 'By Employee', label: 'By Employee', href: '/leave-employee' },
-          {
-            key: 'Add Leave(Employee)',
-            label: 'Add Leave(Employee)',
-            href: '/create-leave-employee',
-          },
-          { key: 'By HR', label: 'By HR', href: '/leave' },
-          { key: 'Add Leave(HR)', label: 'Add Leave(HR)', href: '/create-leave' },
-        ],
-      },
-      {
-        key: 'Attendance',
-        label: 'Attendance',
-        href: '#',
-        children: [
-          { key: 'Attendance(HR)', label: 'Attendance(HR)', href: '/attendance' },
-          { key: 'Main Attendance', label: 'Main Attendance', href: '/attendance-main' },
-        ],
-      },
-      { key: 'Department', label: 'Department', href: '/department' },
-      {
-        key: 'Sales',
-        label: 'Sales',
-        href: '#',
-        children: [
-          { key: 'Estimates', label: 'Estimates', href: '/sales-estimates' },
-          { key: 'Payments', label: 'Payments', href: '/sales-payments' },
-          { key: 'Expenses', label: 'Expenses', href: '/sales-expenses' },
-        ],
-      },
-      {
-        key: 'Payroll',
-        label: 'Payroll',
-        href: '#',
-        children: [
-          { key: 'Employee Salary', label: 'Employee Salary', href: '/payroll-employee-salary' },
-          { key: 'Payslip', label: 'Payslip', href: '/payroll-payslip' },
-          { key: 'Create Payslip', label: 'Create Payslip', href: '/create-payslip' },
-        ],
-      },
-    ],
-  },
-  {
     key: 'Invoice',
     label: 'Invoice',
     icon: LuFileText,
@@ -238,15 +182,6 @@ export const menuItemsData: MenuItemType[] = [
       { key: 'Dark Sidenav', label: 'Dark Sidenav', href: '/sidenav-dark', target: '_blank' },
       { key: 'Dark Mode', label: 'Dark Mode', href: '/dark-mode', target: '_blank' },
       { key: 'RTL Mode', label: 'RTL Mode', href: '/rtl-mode', target: '_blank' },
-    ],
-  },
-  {
-    key: 'Multi Level',
-    label: 'Multi Level',
-    icon: LuShare2,
-    children: [
-      { key: 'Item 1', label: 'Item 1', href: '#' },
-      { key: 'Item 2', label: 'Item 2', href: '#' },
     ],
   },
 ];
