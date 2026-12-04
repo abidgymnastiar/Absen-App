@@ -69,23 +69,6 @@ export const menuItemsData: MenuItemType[] = [
     icon: LuFileText,
     href: '/pengajuan-gaji',
   },
-  {
-    key: 'Template',
-    label: 'Template',
-    isTitle: true,
-  },
-  // {
-  //   key: 'Chat',
-  //   label: 'Chat',
-  //   icon: LuMessagesSquare,
-  //   href: '/chat',
-  // },
-  // {
-  //   key: 'Email',
-  //   label: 'Email',
-  //   icon: LuMail,
-  //   href: '/mailbox',
-  // },
   // {
   //   key: 'Notes',
   //   label: 'Notes',

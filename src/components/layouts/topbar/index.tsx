@@ -1,11 +1,3 @@
-import ArabianFlag from '@/assets/images/flags/arebian.svg';
-import FrenchFlag from '@/assets/images/flags/french.jpg';
-import GermanyFlag from '@/assets/images/flags/germany.jpg';
-import ItalyFlag from '@/assets/images/flags/italy.jpg';
-import JapaneseFlag from '@/assets/images/flags/japanese.svg';
-import RussiaFlag from '@/assets/images/flags/russia.jpg';
-import SpainFlag from '@/assets/images/flags/spain.jpg';
-import UsFlag from '@/assets/images/flags/us.jpg';
 import avatar1 from '@/assets/images/user/avatar-1.png';
 import avatar3 from '@/assets/images/user/avatar-3.png';
 import avatar5 from '@/assets/images/user/avatar-5.png';
@@ -22,17 +14,10 @@ import {
   LuClock,
   LuHeart,
   LuLogOut,
-  LuMail,
-  LuMessagesSquare,
   LuMoveRight,
   LuSettings,
   LuShoppingBag,
 } from 'react-icons/lu';
-
-type Language = {
-  src: StaticImageData;
-  label: string;
-};
 
 type Tab = {
   id: string;
@@ -49,25 +34,6 @@ type Notification = {
   ago: string;
   comment?: string;
 };
-
-type ProfileMenuItem = {
-  icon?: ReactNode;
-  label?: string;
-  href?: string;
-  badge?: string;
-  divider?: boolean;
-};
-
-const languages: Language[] = [
-  { src: UsFlag, label: 'English' },
-  { src: SpainFlag, label: 'Spanish' },
-  { src: GermanyFlag, label: 'German' },
-  { src: FrenchFlag, label: 'French' },
-  { src: JapaneseFlag, label: 'Japanese' },
-  { src: ItalyFlag, label: 'Italian' },
-  { src: RussiaFlag, label: 'Russian' },
-  { src: ArabianFlag, label: 'Arabic' },
-];
 
 const tabs: Tab[] = [
   { id: 'tabsViewall', title: 'View all', active: true },
@@ -181,22 +147,6 @@ const notifications: Record<string, Notification[]> = {
   ],
 };
 
-const profileMenu: ProfileMenuItem[] = [
-  {
-    icon: <LuMail className="size-4" />,
-    label: 'Inbox',
-    href: '/mailbox',
-    badge: '15',
-  },
-  { icon: <LuMessagesSquare className="size-4" />, label: 'Chat', href: '/chat' },
-  { divider: true },
-  {
-    icon: <LuLogOut className="size-4" />,
-    label: 'Sign Out',
-    href: '/basic-logout',
-  },
-];
-
 const Topbar = () => {
   return (
     <div className="app-header min-h-topbar-height flex items-center sticky top-0 z-30 bg-(--topbar-background) border-b border-default-200">
@@ -221,27 +171,6 @@ const Topbar = () => {
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="topbar-item hs-dropdown [--placement:bottom-right] relative inline-flex">
-            <button
-              className="hs-dropdown-toggle btn btn-icon size-8 hover:bg-default-150 rounded-full relative"
-              type="button"
-            >
-              <Image src={UsFlag} alt="us-flag" className="size-4.5 rounded" />
-            </button>
-            <div className="hs-dropdown-menu" role="menu">
-              {languages.map((lang, i) => (
-                <Link
-                  key={i}
-                  href="#"
-                  className="flex items-center gap-x-3.5 py-1.5 px-3 text-default-600 hover:bg-default-150 rounded font-medium"
-                >
-                  <Image src={lang.src} alt={lang.label} className="size-4 rounded-full" />
-                  {lang.label}
-                </Link>
-              ))}
-            </div>
-          </div>
-
           <ThemeModeToggle />
 
           <div className="topbar-item hs-dropdown [--auto-close:inside] relative inline-flex">
@@ -376,25 +305,13 @@ const Topbar = () => {
               <div className="border-t border-default-200 -mx-2 my-2"></div>
 
               <div className="flex flex-col gap-y-1">
-                {profileMenu.map((item, i) =>
-                  item.divider ? (
-                    <div key={i} className="border-t border-default-200 -mx-2 my-1"></div>
-                  ) : (
-                    <Link
-                      key={i}
-                      href={item.href || '#!'}
-                      className="flex items-center gap-x-3.5 py-1.5 px-3 text-default-600 hover:bg-default-150 rounded font-medium"
-                    >
-                      {item.icon}
-                      {item.label}
-                      {item.badge && (
-                        <span className="size-4.5 font-semibold bg-danger rounded text-white flex items-center justify-center text-xs">
-                          {item.badge}
-                        </span>
-                      )}
-                    </Link>
-                  )
-                )}
+                <Link
+                  href="/basic-logout"
+                  className="flex items-center gap-x-3.5 py-1.5 px-3 text-default-600 hover:bg-default-150 rounded font-medium"
+                >
+                  <LuLogOut className="size-4" />
+                  Sign Out
+                </Link>
               </div>
             </div>
           </div>
