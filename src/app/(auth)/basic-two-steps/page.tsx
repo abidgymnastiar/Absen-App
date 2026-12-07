@@ -11,7 +11,7 @@ const Page = () => {
     <div className="relative min-h-screen w-full flex justify-center items-center py-16 md:py-10">
       <div className="card md:w-lg w-screen z-10">
         <div className="text-center px-10 py-12">
-          <Link href="/index" className="flex justify-center">
+          <Link href="/dashboard" className="flex justify-center">
             <Image src={logoDark} alt="logo dark" className="h-6 flex dark:hidden" width={111} />
             <Image src={logoLight} alt="logo light" className="h-6 hidden dark:flex" width={111} />
           </Link>

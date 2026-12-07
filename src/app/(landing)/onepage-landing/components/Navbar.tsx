@@ -12,7 +12,7 @@ const Navbar = () => {
         <div className="container">
           <div className="grid lg:grid-cols-12 md:grid-cols-10 grid-cols-2 items-center">
             <div className="lg:col-span-2 md:col-span-2">
-              <Link href="/index">
+              <Link href="/dashboard">
                 <Image
                   src={darkLogo}
                   alt="logo dark"

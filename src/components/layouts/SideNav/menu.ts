@@ -32,7 +32,7 @@ export const menuItemsData: MenuItemType[] = [
   //   icon: LuMonitorDot,
   //   children: [
   //     { key: 'Analytics', label: 'Analytics', href: '/analytics' },
-  //     { key: 'Ecommerce', label: 'Ecommerce', href: '/index' },
+  //     { key: 'Ecommerce', label: 'Ecommerce', href: '/dashboard' },
   //     { key: 'Email', label: 'Email', href: '/email' },
   //     { key: 'HR', label: 'HR', href: '/hr' },
   //   ],
