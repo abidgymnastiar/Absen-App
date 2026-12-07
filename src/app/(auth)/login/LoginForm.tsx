@@ -1,46 +1,35 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
-import Link from 'next/link';
+import { useActionState, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
+import { loginAction } from './actions';
 
 export default function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
-  const [showNotice, setShowNotice] = useState(false);
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setShowNotice(true);
-  }
+  const [state, formAction, pending] = useActionState(loginAction, {});
 
   return (
-    <form className="space-y-5" onSubmit={handleSubmit}>
+    <form className="space-y-5" action={formAction}>
       <div>
-        <label htmlFor="email" className="mb-2 block text-sm font-medium text-slate-700">
-          Email
+        <label htmlFor="username" className="mb-2 block text-sm font-medium text-slate-700">
+          Username
         </label>
         <input
-          id="email"
-          name="email"
-          type="email"
+          id="username"
+          name="username"
+          type="text"
           autoComplete="username"
           required
-          placeholder="nama@perusahaan.com"
+          placeholder="Masukkan username"
           className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-4 focus:ring-primary/10"
         />
       </div>
 
       <div>
-        <div className="mb-2 flex items-center justify-between gap-3">
+        <div className="mb-2">
           <label htmlFor="password" className="block text-sm font-medium text-slate-700">
             Kata sandi
           </label>
-          <Link
-            href="/basic-reset-password"
-            className="text-xs font-medium text-primary transition hover:text-blue-700"
-          >
-            Lupa kata sandi?
-          </Link>
         </div>
         <div className="relative">
           <input
@@ -74,14 +63,15 @@ export default function LoginForm() {
 
       <button
         type="submit"
-        className="w-full rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-primary/20"
+        disabled={pending}
+        className="w-full rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-600 focus:outline-none focus:ring-4 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-70"
       >
-        Masuk
+        {pending ? 'Memeriksa...' : 'Masuk'}
       </button>
 
-      {showNotice && (
-        <p role="status" className="rounded-lg bg-amber-50 px-3.5 py-3 text-sm text-amber-800">
-          Tampilan login sudah siap. Fitur pemeriksaan akun belum diaktifkan.
+      {state.error && (
+        <p role="alert" className="rounded-lg bg-red-50 px-3.5 py-3 text-sm text-red-700">
+          {state.error}
         </p>
       )}
     </form>

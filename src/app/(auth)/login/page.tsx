@@ -15,7 +15,7 @@ export default function LoginPage() {
 
         <div className="mb-7 text-center">
           <h1 className="text-2xl font-semibold tracking-tight">Masuk ke akun Anda</h1>
-          <p className="mt-2 text-sm text-default-500">Silakan masuk untuk melanjutkan.</p>
+          <p className="mt-2 text-sm text-default-500">Masukkan username dan password Anda.</p>
         </div>
 
         <LoginForm />

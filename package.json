@@ -9,6 +9,7 @@
     "start": "next start",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
+    "db:seed": "node prisma/seed.cjs",
     "lint": "eslint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
