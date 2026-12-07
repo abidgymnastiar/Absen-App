@@ -1,7 +1,4 @@
 import React from 'react';
-import delivery01 from '@/assets/images/brand/delivery-1.png';
-import delivery02 from '@/assets/images/brand/delivery-2.png';
-import delivery03 from '@/assets/images/brand/delivery-3.png';
 import payment01 from '@/assets/images/payment/img-01.png';
 import payment02 from '@/assets/images/payment/img-02.png';
 import payment03 from '@/assets/images/payment/img-03.png';
@@ -9,6 +6,7 @@ import payment04 from '@/assets/images/payment/img-04.png';
 import Image from 'next/image';
 import Link from 'next/link';
 import { LuChevronLeft, LuMoveRight } from 'react-icons/lu';
+import { PackageCheck, Plane, Truck } from 'lucide-react';
 
 const ShoppingInformation = () => {
   return (
@@ -479,7 +477,9 @@ const ShoppingInformation = () => {
               htmlFor="radio_1"
             >
               <div className="flex gap-4">
-                <Image src={delivery01} alt="" className="h-12" width={48} />
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <Truck size={24} aria-hidden="true" />
+                </span>
 
                 <span className="grow">
                   <span className="block mb-1 font-semibold text-default-800 text-[15px]">
@@ -502,7 +502,9 @@ const ShoppingInformation = () => {
               htmlFor="radio_2"
             >
               <div className="flex gap-4">
-                <Image src={delivery02} alt="" className="h-12" width={48} />
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <Plane size={24} aria-hidden="true" />
+                </span>
 
                 <span className="grow">
                   <span className="block mb-1 font-semibold text-[15px] text-default-800">
@@ -525,7 +527,9 @@ const ShoppingInformation = () => {
               htmlFor="radio_3"
             >
               <div className="flex gap-4">
-                <Image src={delivery03} alt="" className="h-12" width={48} />
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <PackageCheck size={24} aria-hidden="true" />
+                </span>
 
                 <span className="grow">
                   <span className="block mb-1 font-semibold text-default-800 text-[15px]">

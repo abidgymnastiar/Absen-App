@@ -1,7 +1,6 @@
 import React from 'react';
-import delivery01 from '@/assets/images/brand/delivery-1.png';
-import Image from 'next/image';
 import Link from 'next/link';
+import { Truck } from 'lucide-react';
 
 const DocumentTrackingOrder = () => {
   return (
@@ -46,7 +45,9 @@ const DocumentTrackingOrder = () => {
           </div>
 
           <div className="gap-4 flex">
-            <Image src={delivery01} alt="" className="h-10" width={40} />
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Truck size={21} aria-hidden="true" />
+            </span>
 
             <div>
               <h6 className="mb-1 card-title">Express Delivery</h6>

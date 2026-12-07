@@ -1,6 +1,5 @@
 import React from 'react';
-import Image from 'next/image';
-import support from '@/assets/images/support.png';
+import { LifeBuoy } from 'lucide-react';
 
 type EventItem = {
   id: number;
@@ -127,7 +126,9 @@ const UpcomingScheduled = () => {
         </div>
 
         <div className="flex gap-3 p-2 mt-4 rounded-md bg-primary">
-          <Image src={support} alt="Support" className="h-24 w-auto" />
+          <span className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-white/15 text-white">
+            <LifeBuoy size={30} aria-hidden="true" />
+          </span>
           <div>
             <h6 className="mb-1 text-base text-white">Need Help ?</h6>
             <p className="text-white">
