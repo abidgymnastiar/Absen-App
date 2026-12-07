@@ -3,7 +3,8 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
+  provider = "postgresql"
+  url      = env("NEON_DATABASE_URL")
 }
 
 model DataGroup {
@@ -68,7 +69,7 @@ model AttendanceHolidaySchedule {
   dataGroupId BigInt    @map("data_group_id")
   dataGroup   DataGroup @relation(fields: [dataGroupId], references: [id], onDelete: Cascade)
   employeeId  String    @map("employee_id") @db.VarChar(50)
-  weekday     Int       @db.UnsignedTinyInt
+  weekday     Int
 
   @@id([dataGroupId, employeeId])
   @@map("attendance_holiday_schedules")
@@ -85,7 +86,7 @@ model AttendanceOvertime {
   employeeId  String                 @map("employee_id") @db.VarChar(50)
   date        DateTime               @map("attendance_date") @db.Date
   type        AttendanceOvertimeType @map("overtime_type")
-  minutes     Int                    @db.UnsignedSmallInt
+  minutes     Int
 
   @@id([dataGroupId, employeeId, date, type])
   @@map("attendance_overtimes")

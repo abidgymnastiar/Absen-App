@@ -188,7 +188,8 @@ export async function saveAttendanceHolidays(
       await transaction.$executeRaw`
         INSERT INTO attendance_holiday_schedules (data_group_id, employee_id, weekday)
         VALUES ${Prisma.join(values)}
-        ON DUPLICATE KEY UPDATE weekday = VALUES(weekday)
+        ON CONFLICT (data_group_id, employee_id)
+        DO UPDATE SET weekday = EXCLUDED.weekday
       `;
     }
   });
@@ -273,7 +274,8 @@ async function updateAttendanceCorrections(
     await prisma.$executeRaw`
       INSERT INTO attendance_corrections (data_group_id, employee_id, attendance_date, status, note)
       VALUES ${Prisma.join(values)}
-      ON DUPLICATE KEY UPDATE status = ${status}, note = ${note}
+      ON CONFLICT (data_group_id, employee_id, attendance_date)
+      DO UPDATE SET status = CAST(${status} AS "AttendanceStatus"), note = ${note}
     `;
   }
   revalidatePath('/periode-absensi', 'layout');
@@ -347,7 +349,8 @@ export async function saveAttendanceOvertime(
   await prisma.$executeRaw`
     INSERT INTO attendance_overtimes (data_group_id, employee_id, attendance_date, overtime_type, minutes)
     VALUES ${Prisma.join(values)}
-    ON DUPLICATE KEY UPDATE minutes = VALUES(minutes)
+    ON CONFLICT (data_group_id, employee_id, attendance_date, overtime_type)
+    DO UPDATE SET minutes = EXCLUDED.minutes
   `;
   revalidatePath('/periode-absensi', 'layout');
   revalidatePath(`/payroll/${dataGroupId}`);
