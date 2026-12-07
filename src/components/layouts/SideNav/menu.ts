@@ -101,7 +101,7 @@ export const menuItemsData: MenuItemType[] = [
     label: 'Basic Auth',
     icon: LuLock,
     children: [
-      { key: 'Login', label: 'Login', href: '/basic-login' },
+      { key: 'Login', label: 'Login', href: '/login' },
       { key: 'Register', label: 'Register', href: '/basic-register' },
       { key: 'Verify Email', label: 'Verify Email', href: '/basic-verify-email' },
       { key: 'Two Steps', label: 'Two Steps', href: '/basic-two-steps' },

@@ -41,7 +41,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="id">
       <body className={`${getdmSans.variable} ${getTourney.variable} antialiased`}>
         <NextTopLoader showSpinner={false} color="var(--color-primary)" />
         <ProvidersWrapper>{children}</ProvidersWrapper>

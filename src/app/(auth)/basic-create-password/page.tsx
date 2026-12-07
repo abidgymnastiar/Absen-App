@@ -59,7 +59,7 @@ const Page = () => {
             <div className="mt-4 text-center">
               <p className="text-base text-default-800">
                 Hold on, I've got my password...{' '}
-                <Link href="/basic-login" className="text-primary underline">
+                <Link href="/login" className="text-primary underline">
                   {' '}
                   Click here{' '}
                 </Link>
