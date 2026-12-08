@@ -5,9 +5,7 @@ import SimplebarClient from '@/components/client-wrapper/SimplebarClient';
 import AppMenu from './AppMenu';
 import HoverToggle from './HoverToggle';
 
-import logoDark from '@/assets/images/logo-dark.png';
-import logoLight from '@/assets/images/logo-light.png';
-import logoSm from '@/assets/images/logo-sm.png';
+import logo from '@/assets/images/absen-app-logo.png';
 
 const Sidebar = () => {
   return (
@@ -17,13 +15,13 @@ const Sidebar = () => {
         className="logo-box sticky top-0 flex min-h-topbar-height items-center justify-start px-6 backdrop-blur-xs"
       >
         <div className="logo-light">
-          <Image src={logoLight} className="logo-lg h-6" alt="Light logo" width={111} />
-          <Image src={logoSm} className="logo-sm h-6" alt="Small logo" />
+          <Image src={logo} className="logo-lg h-auto w-40" alt="Absen App" width={240} />
+          <Image src={logo} className="logo-sm h-auto w-10" alt="Absen App" width={240} />
         </div>
 
         <div className="logo-dark">
-          <Image src={logoDark} className="logo-lg h-6" alt="Dark logo" width={111} />
-          <Image src={logoSm} className="logo-sm h-6" alt="Small logo" />
+          <Image src={logo} className="logo-lg h-auto w-40" alt="Absen App" width={240} />
+          <Image src={logo} className="logo-sm h-auto w-10" alt="Absen App" width={240} />
         </div>
       </Link>
 
