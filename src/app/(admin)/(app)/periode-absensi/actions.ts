@@ -269,7 +269,7 @@ async function updateAttendanceCorrections(
 
     const values = entries.map(
       ({ employeeId, date }) =>
-        Prisma.sql`(${dataGroupId}, ${employeeId}, ${date}, ${status}, ${note})`
+        Prisma.sql`(${dataGroupId}, ${employeeId}, CAST(${date} AS DATE), CAST(${status} AS "AttendanceStatus"), ${note})`
     );
     await prisma.$executeRaw`
       INSERT INTO attendance_corrections (data_group_id, employee_id, attendance_date, status, note)
@@ -344,7 +344,7 @@ export async function saveAttendanceOvertime(
 
   const values = entries.map(
     ({ employeeId, type, minutes }) =>
-      Prisma.sql`(${dataGroupId}, ${employeeId}, ${date}, ${type}, ${minutes})`
+      Prisma.sql`(${dataGroupId}, ${employeeId}, CAST(${date} AS DATE), ${type}, ${minutes})`
   );
   await prisma.$executeRaw`
     INSERT INTO attendance_overtimes (data_group_id, employee_id, attendance_date, overtime_type, minutes)
