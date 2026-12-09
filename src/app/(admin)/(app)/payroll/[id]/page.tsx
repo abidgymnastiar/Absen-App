@@ -2,11 +2,13 @@ import PageBreadcrumb from '@/components/PageBreadcrumb';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getPeriod } from '../../periode-absensi/db';
+import { requirePayrollSession } from '../requirePayrollSession';
 import PayrollPeriodResults from './PayrollPeriodResults';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  await requirePayrollSession();
   const { id } = await params;
   const data = await getPeriod(id);
   if (!data) notFound();

@@ -1,11 +1,5 @@
 import type { IconType } from 'react-icons/lib';
-import {
-  LuCalendar1,
-  LuFileText,
-  LuLayoutPanelLeft,
-  LuLock,
-  LuWallet,
-} from 'react-icons/lu';
+import { LuCalendar1, LuFileText, LuWallet } from 'react-icons/lu';
 
 export type MenuItemType = {
   key: string;
@@ -91,54 +85,4 @@ export const menuItemsData: MenuItemType[] = [
   //     { key: 'Sellers', label: 'Sellers', href: '/sellers' },
   //   ],
   // },
-  {
-    key: 'Extra',
-    label: 'Extra',
-    isTitle: true,
-  },
-  {
-    key: 'Basic Auth',
-    label: 'Basic Auth',
-    icon: LuLock,
-    children: [
-      { key: 'Login', label: 'Login', href: '/login' },
-      { key: 'Register', label: 'Register', href: '/basic-register' },
-      { key: 'Verify Email', label: 'Verify Email', href: '/basic-verify-email' },
-      { key: 'Two Steps', label: 'Two Steps', href: '/basic-two-steps' },
-      { key: 'Logout', label: 'Logout', href: '/basic-logout' },
-      { key: 'Reset Password', label: 'Reset Password', href: '/basic-reset-password' },
-      { key: 'Create Password', label: 'Create Password', href: '/basic-create-password' },
-    ],
-  },
-  {
-    key: 'Layouts',
-    label: 'Layouts',
-    icon: LuLayoutPanelLeft,
-    children: [
-      { key: 'Hover Sidenav', label: 'Hover Sidenav', href: '/sidenav-hover', target: '_blank' },
-      {
-        key: 'Hover Active Sidenav',
-        label: 'Hover Active Sidenav',
-        href: '/sidenav-hover-active',
-        target: '_blank',
-      },
-      { key: 'Small Sidenav', label: 'Small Sidenav', href: '/sidenav-small', target: '_blank' },
-      {
-        key: 'Compact Sidenav',
-        label: 'Compact Sidenav',
-        href: '/sidenav-compact',
-        target: '_blank',
-      },
-      {
-        key: 'Offcanvas Sidenav',
-        label: 'Offcanvas Sidenav',
-        href: '/sidenav-offcanvas',
-        target: '_blank',
-      },
-      { key: 'Hidden Sidenav', label: 'Hidden Sidenav', href: '/sidenav-hidden', target: '_blank' },
-      { key: 'Dark Sidenav', label: 'Dark Sidenav', href: '/sidenav-dark', target: '_blank' },
-      { key: 'Dark Mode', label: 'Dark Mode', href: '/dark-mode', target: '_blank' },
-      { key: 'RTL Mode', label: 'RTL Mode', href: '/rtl-mode', target: '_blank' },
-    ],
-  },
 ];

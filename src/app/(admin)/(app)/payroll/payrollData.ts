@@ -9,6 +9,7 @@ import {
 } from '../periode-absensi/[id]/attendanceData';
 import { getOvertimeDayStatuses, type AttendanceOvertime } from '../periode-absensi/overtime';
 import type { Period } from '../periode-absensi/periods';
+import type { PtkpStatus } from './pph21';
 
 export const rateFields = [
   { key: 'daily', label: 'Upah per hari' },
@@ -31,7 +32,33 @@ export const defaultComponents = {
   otherDeduction: 0,
 };
 
-export type PayrollComponents = typeof defaultComponents;
+export const paymentDetailFields = [
+  { key: 'nik', label: 'NIK', maxLength: 16, pattern: '[0-9]{16}', hint: '16 digit angka' },
+  {
+    key: 'accountNumber',
+    label: 'Nomor Rekening',
+    maxLength: 34,
+    pattern: '[0-9]+',
+    hint: 'Masukkan angka tanpa spasi',
+  },
+  { key: 'bank', label: 'Bank', maxLength: 100 },
+  { key: 'accountHolder', label: 'Nama Pemilik Rekening', maxLength: 150 },
+] as const;
+
+type PaymentDetails = Record<(typeof paymentDetailFields)[number]['key'], string>;
+
+export const emptyPaymentDetails: PaymentDetails = {
+  nik: '',
+  accountNumber: '',
+  bank: '',
+  accountHolder: '',
+};
+
+export type PayrollComponents = typeof defaultComponents & {
+  ptkp?: PtkpStatus | null;
+  bpjsEnabled?: boolean;
+  paymentDetails?: PaymentDetails;
+};
 export type PayrollRates = typeof defaultRates & { monthlyBase?: number };
 export type PayrollConfig = {
   rates: PayrollRates;

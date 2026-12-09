@@ -18,8 +18,11 @@ import {
   getPayrollEmployees,
   resolvePayrollRates,
   rupiah,
+  type PayrollComponents,
   type PayrollConfig,
 } from '../payroll/payrollData';
+import { isPtkpStatus } from '../payroll/pph21';
+import { requirePayrollSession } from '../payroll/requirePayrollSession';
 import {
   getAttendanceOvertimes,
   getEmployeePayTypes,
@@ -27,6 +30,7 @@ import {
   getPeriods,
 } from '../periode-absensi/db';
 import { getEmployeePayType } from '../periode-absensi/payTypes';
+import { calculateSalarySubmission } from './salarySubmission';
 
 export const metadata: Metadata = { title: 'Pengajuan Gaji' };
 export const dynamic = 'force-dynamic';
@@ -49,6 +53,7 @@ const columns = [
   'BPJS Kesehatan',
   'Potongan Kesalahan Produksi',
   'Keterangan Potongan',
+  'POT PPh 21 TER/Bulan',
   'Gaji Diterima',
   'NIK',
   'Nomor Rekening',
@@ -57,16 +62,16 @@ const columns = [
 ];
 
 const hours = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
+const percent = new Intl.NumberFormat('id-ID', { style: 'percent', maximumFractionDigits: 2 });
 const emptyCell = '—';
-const bpjsSalaryBase = 5_195_401;
-const employmentBpjsContribution = Math.round(bpjsSalaryBase * 0.02);
-const healthBpjsContribution = Math.round(bpjsSalaryBase * 0.01);
+const takeHomePayColumn = columns.indexOf('Gaji Diterima');
 
 export default async function Page({
   searchParams,
 }: {
   searchParams: Promise<{ periode?: string }>;
 }) {
+  await requirePayrollSession();
   const [{ periode }, periods, drafts] = await Promise.all([
     searchParams,
     getPeriods(),
@@ -188,6 +193,9 @@ async function PayrollTable({ periodId }: { periodId: string }) {
   const adjustments = new Map(
     config.employees.map(({ employeeId, components }) => [employeeId, components])
   );
+  const missingPtkpCount = employees.filter(
+    ({ employeeId }) => !isPtkpStatus(adjustments.get(employeeId)?.ptkp)
+  ).length;
   const departments = new Map<string, string>();
   for (const { employeeId, department } of records) {
     if (department && !departments.has(employeeId)) departments.set(employeeId, department);
@@ -227,6 +235,25 @@ async function PayrollTable({ periodId }: { periodId: string }) {
 
   return (
     <>
+      {missingPtkpCount > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-default-200 bg-warning/10 px-4 py-3 sm:px-6">
+          <p className="text-sm text-heading">
+            {missingPtkpCount} pegawai belum punya status PTKP. Gaji mereka ditampilkan sebelum PPh
+            21.
+          </p>
+          <Link
+            href={{
+              pathname: '/payroll',
+              query: { periode: periodId, ptkp: 'atur' },
+              hash: 'ptkp',
+            }}
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline underline-offset-2"
+          >
+            Lengkapi PTKP
+            <LuArrowUpRight className="size-4" aria-hidden="true" />
+          </Link>
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-5 px-4 py-5 sm:px-6 md:grid-cols-2 lg:grid-cols-4">
         {summary.map(({ label, count, icon: Icon, color }) => (
           <div key={label} className="card">
@@ -266,7 +293,7 @@ async function PayrollTable({ periodId }: { periodId: string }) {
                 <th
                   key={column}
                   scope="col"
-                  className={`min-w-20 border-b border-r border-default-200 px-3 py-3 text-start text-xs font-semibold ${index === 2 ? 'sticky left-0 z-10 bg-default-100 text-heading' : index === 17 ? 'bg-blue-100 text-blue-950' : 'bg-default-100 text-heading'}`}
+                  className={`min-w-20 border-b border-r border-default-200 px-3 py-3 text-start text-xs font-semibold ${index === 2 ? 'sticky left-0 z-10 bg-default-100 text-heading' : index === takeHomePayColumn ? 'bg-blue-100 text-blue-950' : 'bg-default-100 text-heading'}`}
                 >
                   {column}
                 </th>
@@ -277,7 +304,8 @@ async function PayrollTable({ periodId }: { periodId: string }) {
             {employees.map((employee, index) => {
               const { employeeId, name, workDays, minutesL, minutesLB } = employee;
               const payType = getEmployeePayType(assignments, employeeId);
-              const saved = adjustments.get(employeeId) ?? defaultComponents;
+              const saved: PayrollComponents = adjustments.get(employeeId) ?? defaultComponents;
+              const payment = saved.paymentDetails;
               const scheme =
                 payType === 'BULANAN' ? 'monthly' : payType === 'HARIAN' ? 'daily' : saved.scheme;
               const result = calculatePayroll(
@@ -286,7 +314,11 @@ async function PayrollTable({ periodId }: { periodId: string }) {
                 { ...saved, scheme },
                 payType === 'BULANAN' ? employee.potDays : undefined
               );
-              const takeHomePay = result.net - employmentBpjsContribution - healthBpjsContribution;
+              const { employmentBpjs, healthBpjs, pph21, takeHomePay } = calculateSalarySubmission(
+                result.net,
+                saved,
+                0
+              );
               const values = [
                 index + 1,
                 employeeId,
@@ -301,15 +333,32 @@ async function PayrollTable({ periodId }: { periodId: string }) {
                 rupiah.format(result.deductions),
                 rupiah.format(result.baseSubtotal - result.deductions),
                 rupiah.format(result.net),
-                rupiah.format(employmentBpjsContribution),
-                rupiah.format(healthBpjsContribution),
+                rupiah.format(employmentBpjs),
+                rupiah.format(healthBpjs),
                 emptyCell,
                 emptyCell,
-                rupiah.format(takeHomePay),
-                emptyCell,
-                emptyCell,
-                emptyCell,
-                emptyCell,
+                pph21 ? (
+                  <>
+                    {rupiah.format(pph21.amount)}
+                    <span className="block text-xs text-default-600">
+                      {saved.ptkp} · {percent.format(pph21.rate)}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-xs text-default-600">PTKP belum diisi</span>
+                ),
+                <>
+                  {rupiah.format(takeHomePay)}
+                  {!pph21 && (
+                    <span className="block text-xs font-normal text-default-600">
+                      Sebelum PPh 21
+                    </span>
+                  )}
+                </>,
+                payment?.nik || emptyCell,
+                payment?.accountNumber || emptyCell,
+                payment?.bank || emptyCell,
+                payment?.accountHolder || emptyCell,
               ];
               return (
                 <tr
@@ -319,7 +368,7 @@ async function PayrollTable({ periodId }: { periodId: string }) {
                   {values.map((value, column) => (
                     <td
                       key={columns[column]}
-                      className={`whitespace-nowrap border-b border-r border-default-200 px-3 py-2.5 ${column === 2 ? 'sticky left-0 bg-card font-medium group-even:bg-default-50 group-hover:bg-default-100' : column === 17 ? 'font-semibold text-primary' : ''} ${column >= 4 && column <= 17 && column !== 16 ? 'text-end tabular-nums' : ''}`}
+                      className={`whitespace-nowrap border-b border-r border-default-200 px-3 py-2.5 ${column === 2 ? 'sticky left-0 bg-card font-medium group-even:bg-default-50 group-hover:bg-default-100' : column === takeHomePayColumn ? 'font-semibold text-primary' : ''} ${column >= 4 && column <= takeHomePayColumn && columns[column] !== 'Keterangan Potongan' ? 'text-end tabular-nums' : ''}`}
                     >
                       {value}
                     </td>
@@ -339,10 +388,7 @@ async function PayrollTable({ periodId }: { periodId: string }) {
       </div>
       <p className="flex items-start gap-2 px-4 py-3 text-xs text-default-600 sm:px-6">
         <LuInfo className="size-4 shrink-0" aria-hidden="true" />
-        <span>
-          Gaji diterima dihitung setelah potongan BPJS. Potongan produksi yang belum tersedia
-          dihitung Rp0. Data yang belum tersedia ditandai dengan tanda pisah.
-        </span>
+        <span>Potongan produksi yang belum tersedia dihitung Rp0.</span>
       </p>
     </>
   );

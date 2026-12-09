@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   calculatePayroll,
+  emptyPaymentDetails,
   maxRupiah,
+  paymentDetailFields,
   rupiah,
   type PayrollComponents,
   type PayrollEmployee,
   type PayrollRates,
 } from '../payrollData';
+import { isPtkpStatus, ptkpStatuses } from '../pph21';
 
 const fields = [
   { key: 'deductedDays', label: 'Hari potong absensi', max: 366, monthly: true },
@@ -129,6 +132,72 @@ export default function PayrollComponentsDialog({
               Potongan absensi {rupiah.format(result.attendanceDeduction)}
             </p>
           )}
+          <label className="space-y-1">
+            <span>Status PTKP</span>
+            <select
+              className="form-input"
+              value={components.ptkp ?? ''}
+              onChange={event => {
+                const value = event.target.value;
+                setComponents(previous => ({
+                  ...previous,
+                  ptkp: isPtkpStatus(value) ? value : null,
+                }));
+              }}
+            >
+              <option value="">Belum diisi</option>
+              {ptkpStatuses.map(status => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center gap-2 self-end py-2">
+            <input
+              type="checkbox"
+              className="form-checkbox"
+              checked={components.bpjsEnabled !== false}
+              onChange={event => {
+                const bpjsEnabled = event.target.checked;
+                setComponents(previous => ({ ...previous, bpjsEnabled }));
+              }}
+            />
+            <span>Kenakan iuran BPJS</span>
+          </label>
+          <fieldset className="grid min-w-0 gap-3 rounded-lg border border-default-200 p-3 sm:col-span-2 sm:grid-cols-2">
+            <legend className="px-1 font-semibold text-heading">NIK dan Rekening</legend>
+            {paymentDetailFields.map(field => {
+              const numeric = 'pattern' in field;
+              return (
+                <label key={field.key} className="space-y-1">
+                  <span>{field.label}</span>
+                  <input
+                    type="text"
+                    inputMode={numeric ? 'numeric' : undefined}
+                    maxLength={field.maxLength}
+                    pattern={numeric ? field.pattern : undefined}
+                    title={'hint' in field ? field.hint : undefined}
+                    className={`form-input ${numeric ? 'tabular-nums' : ''}`}
+                    value={components.paymentDetails?.[field.key] ?? ''}
+                    onChange={event => {
+                      const value = event.target.value;
+                      setComponents(previous => ({
+                        ...previous,
+                        paymentDetails: {
+                          ...(previous.paymentDetails ?? emptyPaymentDetails),
+                          [field.key]: value,
+                        },
+                      }));
+                    }}
+                  />
+                  {'hint' in field && (
+                    <span className="block text-xs text-default-600">{field.hint}</span>
+                  )}
+                </label>
+              );
+            })}
+          </fieldset>
           {error && (
             <p role="alert" className="text-sm text-danger sm:col-span-2">
               {error}

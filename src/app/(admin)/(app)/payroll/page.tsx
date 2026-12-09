@@ -5,6 +5,7 @@ import { LuCalendarDays } from 'react-icons/lu';
 import { getPeriod, getPeriods } from '../periode-absensi/db';
 import PayrollPeriodResults from './[id]/PayrollPeriodResults';
 import PeriodPicker from '../periode-absensi/PeriodPicker';
+import { requirePayrollSession } from './requirePayrollSession';
 
 export const metadata: Metadata = { title: 'Penggajian' };
 
@@ -15,6 +16,7 @@ export default async function Page({
 }: {
   searchParams: Promise<{ periode?: string }>;
 }) {
+  await requirePayrollSession();
   const [{ periode }, periods] = await Promise.all([searchParams, getPeriods()]);
   const current = periods.find(period => period.id === periode) ?? periods[0];
 

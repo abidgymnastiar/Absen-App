@@ -9,7 +9,7 @@ import {
   type EmployeePayTypes,
   type PayTypeFilter,
 } from '../../periode-absensi/payTypes';
-import { savePayrollDraft } from '../actions';
+import { savePayrollDraft, savePayrollPtkp } from '../actions';
 import {
   calculatePayroll,
   defaultComponents,
@@ -21,8 +21,10 @@ import {
   type PayrollConfig,
   type PayrollEmployee,
 } from '../payrollData';
+import { isPtkpStatus, type PtkpStatus } from '../pph21';
 
 import PayrollComponentsDialog from './PayrollComponentsDialog';
+import PtkpEditor from './PtkpEditor';
 
 const payColumns = [
   { key: 'basePay', label: 'Gaji Pokok' },
@@ -183,8 +185,36 @@ export default function PayrollDraft({
     void persistDraft();
   }
 
+  async function persistPtkp(changes: { employeeId: string; ptkp: PtkpStatus | null }[]) {
+    setPending(true);
+    setMessage('');
+    setError('');
+    try {
+      setVersion(await savePayrollPtkp(periodId, version, changes));
+      setAdjustments(previous => {
+        const next = new Map(previous);
+        for (const { employeeId, ptkp } of changes) {
+          next.set(employeeId, { ...(next.get(employeeId) ?? defaultComponents), ptkp });
+        }
+        return next;
+      });
+    } finally {
+      setPending(false);
+    }
+  }
+
   return (
     <>
+      <PtkpEditor
+        periodId={periodId}
+        hasDraft={version > 0}
+        pending={pending}
+        onSave={persistPtkp}
+        employees={employees.map(({ employeeId, name }) => {
+          const ptkp = adjustments.get(employeeId)?.ptkp;
+          return { employeeId, name, ptkp: isPtkpStatus(ptkp) ? ptkp : null };
+        })}
+      />
       <details className="card mb-5 min-w-0">
         <summary className="cursor-pointer px-5 py-4 font-semibold text-heading">
           Rincian Lembur ({overtimeEntries.length})
@@ -317,7 +347,7 @@ export default function PayrollDraft({
                   {groupedRows.length} pegawai ·{' '}
                   {monthlyView
                     ? 'Subtotal Gaji sudah dikurangi potongan absensi.'
-                    : 'Pilih Atur Komponen untuk mengisi tunjangan dalam rupiah.'}
+                    : 'Pilih Atur Komponen untuk mengisi tunjangan, NIK, dan rekening.'}
                 </p>
               </div>
               <input
@@ -338,7 +368,9 @@ export default function PayrollDraft({
             </div>
             {payTypeCounts.UNASSIGNED > 0 && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-warning/10 px-5 py-3 text-sm">
-                <p>{payTypeCounts.UNASSIGNED} pegawai perlu ditetapkan sebagai Harian atau Bulanan.</p>
+                <p>
+                  {payTypeCounts.UNASSIGNED} pegawai perlu ditetapkan sebagai Harian atau Bulanan.
+                </p>
                 <Link
                   href={`/periode-absensi/${periodId}/rekap?pengupahan=atur`}
                   className="font-medium underline"
