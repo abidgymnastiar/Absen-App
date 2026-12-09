@@ -194,7 +194,9 @@ export function getAttendanceScans(records: Attendance[]) {
       let shift: AttendanceShift | undefined;
       let overnight = false;
       if (
-        latestEntry >= attendanceShifts.Siang.start - hour &&
+        // Afternoon shifts can start well before 16:00; include early arrivals
+        // so their after-midnight checkout is assigned to the previous work date.
+        latestEntry >= attendanceShifts.Siang.start - 3 * hour &&
         latestEntry > lastTimedExit &&
         !untimedPair
       ) {
