@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
 import { LuArrowLeft, LuCalendarDays, LuList, LuPencil, LuPlus, LuTrash2 } from 'react-icons/lu';
 import { deleteAttendanceOvertime, saveAttendance, saveAttendanceCorrection } from '../../actions';
 import {
@@ -58,6 +59,7 @@ export default function AttendanceDayDialog({
   onInputOvertime: (type?: OvertimeType) => void;
   onClose: () => void;
 }) {
+  const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const deleteDialog = useRef<HTMLDialogElement>(null);
   const historyTable = useRef<HTMLDivElement>(null);
@@ -170,6 +172,7 @@ export default function AttendanceDayDialog({
       setMessage(
         `Scan ${missingScan.toLowerCase()} tersimpan. Status dihitung ulang dari pasangan scan.`
       );
+      router.refresh();
     } catch {
       setError('Scan gagal disimpan. Periksa tanggal dan jamnya.');
     } finally {
@@ -279,7 +282,9 @@ export default function AttendanceDayDialog({
                     name="date"
                     min={missingScan === 'Masuk' ? previousDate : date}
                     max={missingScan === 'Pulang' ? nextDate : date}
-                    defaultValue={date}
+                    defaultValue={
+                      missingScan === 'Pulang' && shift === 'Malam' ? nextDate : date
+                    }
                     required
                     disabled={pending}
                   />
