@@ -6,7 +6,7 @@ import logoDark from '@/assets/images/logo-dark.png';
 import logoLight from '@/assets/images/logo-light.png';
 import emailImg from '@/assets/images/auth-email.png';
 
-export const metadat: Metadata = { title: 'Verify Email' };
+export const metadata: Metadata = { title: 'Verify Email' };
 const Page = () => {
   return (
     <div className="relative min-h-screen w-full flex justify-center items-center py-16 md:py-10">

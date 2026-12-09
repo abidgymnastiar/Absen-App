@@ -1,6 +1,6 @@
 @theme {
-  --font-body: 'DM Sans', serif;
-  --font-tourney: 'Tourney', sans-serif;
+  --font-body: 'DM Sans Variable', sans-serif;
+  --font-tourney: 'Tourney Variable', sans-serif;
 
   --color-body-bg: var(--color-default-50);
   --color-body-color: var(--color-default-600);
