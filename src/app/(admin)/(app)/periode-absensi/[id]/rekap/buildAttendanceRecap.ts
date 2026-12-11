@@ -1,12 +1,15 @@
 import {
   attendanceDayKey,
   dailyIndicators,
+  formatAttendanceType,
   getAttendanceScans,
   getDuplicateAttendance,
   isScheduledHoliday,
+  permissionLetterType,
   type Attendance,
   type AttendanceHolidaySchedule,
   type AttendanceStatus,
+  type PermissionLetterType,
 } from '../attendanceData';
 import { getOvertimeDayStatuses, type AttendanceOvertime } from '../../overtime';
 
@@ -31,6 +34,7 @@ export function buildAttendanceRecap({
       department: string;
       days: Map<string, string>;
       automaticDays: Map<string, string>;
+      permissionDetails: Map<string, PermissionLetterType>;
     }
   >();
   const dateSet = new Set(dates);
@@ -49,6 +53,7 @@ export function buildAttendanceRecap({
       department: record.department.trim(),
       days: new Map<string, string>(),
       automaticDays: new Map<string, string>(),
+      permissionDetails: new Map<string, PermissionLetterType>(),
     };
     if (!employee.position) employee.position = record.position;
     if (!employee.department) employee.department = record.department.trim();
@@ -70,16 +75,22 @@ export function buildAttendanceRecap({
         'tidak hadir',
         'tidak masuk',
       ].includes(type);
-      let status = record.attendanceType;
+      let status = formatAttendanceType(record.attendanceType);
       if (scans?.masuk && scans.keluar) status = 'Hadir';
       else if (scans?.masuk) status = 'Belum absen keluar';
       else if (scans?.keluar) status = 'Belum absen masuk';
       else if (type === 'hadir') status = 'Absen belum lengkap';
       else if (isAbsent) status = 'Tidak hadir';
       else if (type === 'l' || type === 'libur') status = 'Libur';
-      else if (type === 'i' || type === 'izin') status = 'Izin';
       if (type || !employee.automaticDays.has(workDate)) {
         employee.automaticDays.set(workDate, status);
+        const detail =
+          status === dailyIndicators.I.status
+            ? (permissionLetterType(record.attendanceType) ??
+              permissionLetterType(record.description))
+            : undefined;
+        if (detail) employee.permissionDetails.set(workDate, detail);
+        else employee.permissionDetails.delete(workDate);
       }
       if (type || !employee.days.has(workDate)) employee.days.set(workDate, status);
     }

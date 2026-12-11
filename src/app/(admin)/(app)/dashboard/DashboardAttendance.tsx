@@ -52,27 +52,18 @@ export default function DashboardAttendance({
 }) {
   const router = useRouter();
   const [changingPeriod, startTransition] = useTransition();
-  const [department, setDepartment] = useState<string | null>(null);
   const [payType, setPayType] = useState<PayTypeFilter>('ALL');
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
 
-  const departments = useMemo(
-    () =>
-      [...new Set(dashboard?.employees.map(employee => employee.department))].sort((a, b) =>
-        a.localeCompare(b, 'id')
-      ),
-    [dashboard?.employees]
-  );
   const report = useMemo(() => {
     if (!dashboard) return null;
-    const employees = dashboard.employees.filter(
-      employee =>
-        (department === null || employee.department === department) &&
-        (payType === 'ALL' || employee.payType === payType)
-    );
+    const employees =
+      payType === 'ALL'
+        ? dashboard.employees
+        : dashboard.employees.filter(employee => employee.payType === payType);
     return summarizeReport(employees, dashboard.dates);
-  }, [dashboard, department, payType]);
+  }, [dashboard, payType]);
 
   const visibleCategories = attendanceCategories.filter(
     ({ id }) => id !== 'other' || !!report?.totals.other
@@ -84,7 +75,7 @@ export default function DashboardAttendance({
     setExportError('');
     try {
       const { exportAttendanceReport } = await import('./exportAttendanceReport');
-      await exportAttendanceReport(dashboard.period, report, department, payType);
+      await exportAttendanceReport(dashboard.period, report, payType);
     } catch {
       setExportError('Laporan gagal diunduh. Coba lagi.');
     } finally {
@@ -122,8 +113,8 @@ export default function DashboardAttendance({
         aria-label="Filter dashboard"
         className="rounded-xl border border-default-200 bg-card p-3.5 shadow-sm sm:p-4"
       >
-        <div className="grid items-start gap-3 @xl:grid-cols-2 @5xl:grid-cols-[1.35fr_1fr_1fr_auto] @5xl:items-center @5xl:gap-4">
-          <label className="flex min-w-0 items-center gap-3 @5xl:border-e @5xl:border-default-200 @5xl:pe-4">
+        <div className="grid items-start gap-3 @xl:grid-cols-2 @3xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_auto] @3xl:items-center @3xl:gap-4">
+          <label className="flex min-w-0 items-center gap-3 @3xl:border-e @3xl:border-default-200 @3xl:pe-4">
             <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
               <LuCalendarDays className="size-5" aria-hidden="true" />
             </span>
@@ -161,31 +152,6 @@ export default function DashboardAttendance({
               </span>
             </span>
           </label>
-          <label className="flex min-w-0 items-center gap-3 @5xl:border-e @5xl:border-default-200 @5xl:pe-4">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-              <LuLayers className="size-5" aria-hidden="true" />
-            </span>
-            <span className="block min-w-0 flex-1">
-              <span className="mb-1.5 block text-sm font-semibold text-default-950">
-                Departemen
-              </span>
-              <select
-                className="form-input h-9 min-w-0 bg-card text-sm"
-                value={department === null ? '' : `dept:${department}`}
-                disabled={!departments.length || changingPeriod}
-                onChange={event =>
-                  setDepartment(event.target.value ? event.target.value.slice(5) : null)
-                }
-              >
-                <option value="">Semua Departemen</option>
-                {departments.map(name => (
-                  <option key={name} value={`dept:${name}`}>
-                    {name || 'Tanpa departemen'}
-                  </option>
-                ))}
-              </select>
-            </span>
-          </label>
           <label className="flex min-w-0 items-center gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
               <LuUsers className="size-5" aria-hidden="true" />
@@ -211,7 +177,7 @@ export default function DashboardAttendance({
           </label>
           <button
             type="button"
-            className="btn min-h-10 shrink-0 self-end whitespace-nowrap rounded-lg bg-primary px-4 text-white disabled:opacity-55 @5xl:self-center"
+            className="btn min-h-10 shrink-0 whitespace-nowrap rounded-lg bg-primary px-4 text-white disabled:opacity-55 @xl:col-span-2 @xl:justify-self-end @3xl:col-span-1"
             disabled={!report?.employeeWorkDays || exporting || changingPeriod}
             onClick={downloadReport}
           >

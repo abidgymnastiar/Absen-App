@@ -54,6 +54,41 @@ export type Attendance = { id: string } & Record<(typeof fields)[number]['key'],
 
 export const manualEmployeeType = 'Karyawan manual';
 
+export type PermissionLetterType = 'sickWithLetter' | 'sickWithoutLetter';
+
+function normalizePermissionText(text: string) {
+  return text
+    .toLowerCase()
+    .replace(/[():_–—-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function formatAttendanceType(status: string) {
+  const type = normalizePermissionText(status);
+  return /^[is]$|^(?:izin|sakit)\b/.test(type) ? dailyIndicators.I.status : status;
+}
+
+export function permissionLetterType(value: string): PermissionLetterType | undefined {
+  const text = normalizePermissionText(value);
+  if (
+    /\b(?:tanpa|(?:tidak|belum) (?:ada|membawa|melampirkan)) surat(?: keterangan)? dokter\b/.test(
+      text
+    ) ||
+    /\bsurat(?: keterangan)? dokter (?:tidak ada|tidak terlampir|belum terlampir)\b/.test(text) ||
+    /^(?:izin )?(?:sakit )?(?:tanpa|tidak ada) surat$/.test(text)
+  ) {
+    return 'sickWithoutLetter';
+  }
+  if (
+    /\b(?:dengan|ada|membawa|melampirkan) surat(?: keterangan)? dokter\b/.test(text) ||
+    /\bsurat(?: keterangan)? dokter (?:terlampir|sudah diserahkan)\b/.test(text) ||
+    /^(?:izin )?(?:sakit )?(?:(?:dengan|ada) surat|surat(?: keterangan)? dokter)$/.test(text)
+  ) {
+    return 'sickWithLetter';
+  }
+}
+
 export type AttendanceHolidaySchedule = { employeeId: string; weekday: number };
 
 export function isScheduledHoliday(date: string, weekday: number | undefined) {

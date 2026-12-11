@@ -14,6 +14,7 @@ import {
   attendanceDayKey,
   dailyIndicators,
   dailyIndicatorEntries,
+  formatAttendanceType,
   type AttendanceStatus,
   isScheduledHoliday,
   type AttendanceHolidaySchedule,
@@ -40,12 +41,8 @@ const additionalRecapColumns = [
     color: 'bg-warning/15 text-default-900',
   },
   { label: 'Libur', statuses: ['libur'], color: dailyIndicators.L.color },
-  { label: 'Sakit', statuses: ['s', 'sakit'], color: 'bg-default-100 text-default-800' },
-  {
-    label: 'Izin / Tidak hadir',
-    statuses: ['i', 'izin', 'a', 'tidak hadir'],
-    color: 'bg-default-100 text-default-800',
-  },
+  { label: 'Izin', statuses: ['izin'], color: dailyIndicators.I.color },
+  { label: 'Tidak hadir', statuses: ['tidak hadir'], color: dailyIndicators.OFF.color },
 ];
 
 type DaySelection = {
@@ -521,7 +518,7 @@ export default function AttendanceSummary({
                               type="button"
                               className="mx-auto mb-0.5 block cursor-pointer rounded-full bg-warning/15 px-1.5 py-0.5 text-xs font-semibold text-warning hover:bg-warning/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-warning"
                               aria-haspopup="dialog"
-                              aria-label={`Buka ${count} catatan duplikat ${type} untuk ${employee.name} pada ${date}`}
+                              aria-label={`Buka ${count} catatan duplikat ${formatAttendanceType(type)} untuk ${employee.name} pada ${date}`}
                               onClick={event => {
                                 editButton.current = event.currentTarget;
                                 setSelection({
@@ -533,7 +530,7 @@ export default function AttendanceSummary({
                               }}
                             >
                               <span className="capitalize">
-                                {type} {count}×
+                                {formatAttendanceType(type)} {count}×
                               </span>
                             </button>
                           ))}

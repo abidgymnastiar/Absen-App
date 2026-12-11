@@ -6,30 +6,30 @@ import { attendanceCategories, type AttendanceReport } from './attendanceReport'
 export async function exportAttendanceReport(
   period: Period,
   report: AttendanceReport,
-  department: string | null,
   payType: PayTypeFilter
 ) {
   const workbook = new Workbook();
   const summary = workbook.addWorksheet('Ringkasan');
-  summary.getColumn(1).width = 36;
+  summary.getColumn(1).width = 46;
   summary.getColumn(2).width = 28;
   summary.getColumn(3).width = 16;
   summary.addRows([
     ['Periode', period.name],
     ['Rentang tanggal laporan', `${report.daily[0].date} – ${report.daily.at(-1)?.date}`],
-    ['Departemen', department === null ? 'Semua' : department || 'Tanpa departemen'],
     ['Jenis pengupahan', payType === 'ALL' ? 'Semua' : payTypeLabels[payType]],
     ['Total karyawan', report.rows.length],
     ['Total hari kerja', report.workingDates],
     ['Karyawan hadir', report.presentEmployees],
     [],
-    ['Status', 'Jumlah hari', 'Persentase'],
-    ...attendanceCategories.map(({ id, label }) => [
+  ]);
+  summary.addRow(['Status', 'Jumlah hari', 'Persentase']).font = { bold: true };
+  summary.addRows(
+    attendanceCategories.map(({ id, label }) => [
       label,
       report.totals[id],
       report.totals[id] / report.employeeWorkDays,
-    ]),
-  ]);
+    ])
+  );
   summary.getColumn(3).numFmt = '0.0%';
 
   const employees = workbook.addWorksheet('Rekap Karyawan');
@@ -39,7 +39,10 @@ export async function exportAttendanceReport(
     { header: 'Departemen', width: 22 },
     { header: 'Jenis Pengupahan', width: 22 },
     { header: 'Hari Kerja', width: 12 },
-    ...attendanceCategories.map(({ label }) => ({ header: label, width: 25 })),
+    ...attendanceCategories.map(({ label }) => ({
+      header: label,
+      width: Math.max(25, label.length + 2),
+    })),
   ];
   employees.addRows(
     report.rows.map(({ employee, counts, workDays }) => [
@@ -72,8 +75,6 @@ export async function exportAttendanceReport(
     sheet.getRow(1).font = { bold: true };
     sheet.views = [{ state: 'frozen', ySplit: 1 }];
   }
-  summary.getRow(9).font = { bold: true };
-
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

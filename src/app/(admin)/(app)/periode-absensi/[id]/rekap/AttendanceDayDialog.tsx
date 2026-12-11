@@ -11,6 +11,7 @@ import {
 import {
   attendanceShifts,
   dailyIndicatorEntries,
+  formatAttendanceType,
   offsetAttendanceDate,
   type Attendance,
   type AttendanceDayScans,
@@ -600,7 +601,7 @@ export default function AttendanceDayDialog({
                         <td className="whitespace-nowrap px-4 py-2">{record.date || '—'}</td>
                         <td className="whitespace-nowrap px-4 py-2">{record.time || '—'}</td>
                         <td className="whitespace-nowrap px-4 py-2">
-                          {record.attendanceType || '—'}
+                          {formatAttendanceType(record.attendanceType) || '—'}
                         </td>
                         <td className="min-w-28 break-words px-4 py-2">
                           {record.description || '—'}

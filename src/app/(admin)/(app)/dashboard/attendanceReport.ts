@@ -1,3 +1,9 @@
+import {
+  attendanceDayKey,
+  dailyIndicators,
+  permissionLetterType,
+  type PermissionLetterType,
+} from '../periode-absensi/[id]/attendanceData';
 import { buildAttendanceRecap } from '../periode-absensi/[id]/rekap/buildAttendanceRecap';
 import type { getPeriod } from '../periode-absensi/db';
 import type { AttendanceOvertime } from '../periode-absensi/overtime';
@@ -6,6 +12,12 @@ import {
   type EmployeePayTypes,
   type PayTypeFilter,
 } from '../periode-absensi/payTypes';
+
+const permissionLabels = {
+  sickWithLetter: 'Izin Sakit dengan Surat Keterangan Dokter',
+  sickWithoutLetter: 'Izin Sakit tanpa Surat Keterangan Dokter',
+  permission: 'Izin Lainnya',
+} as const;
 
 export const attendanceCategories = [
   {
@@ -17,28 +29,28 @@ export const attendanceCategories = [
     textColor: 'text-green-700 dark:text-green-300',
   },
   {
-    id: 'permission',
-    label: 'Izin',
-    shortLabel: 'Izin',
-    color: 'var(--color-amber-400)',
-    background: 'bg-amber-500/10',
-    textColor: 'text-amber-700 dark:text-amber-300',
+    id: 'sickWithLetter',
+    label: permissionLabels.sickWithLetter,
+    shortLabel: 'Izin Sakit (dengan Surat)',
+    color: 'var(--color-blue-500)',
+    background: 'bg-blue-500/10',
+    textColor: 'text-blue-700 dark:text-blue-300',
   },
   {
     id: 'sickWithoutLetter',
-    label: 'Sakit tanpa Surat Dokter',
-    shortLabel: 'Sakit (Tanpa Surat)',
+    label: permissionLabels.sickWithoutLetter,
+    shortLabel: 'Izin Sakit (tanpa Surat)',
     color: 'var(--color-orange-500)',
     background: 'bg-orange-500/10',
     textColor: 'text-orange-700 dark:text-orange-300',
   },
   {
-    id: 'sickWithLetter',
-    label: 'Sakit dengan Surat Dokter',
-    shortLabel: 'Sakit (Dengan Surat)',
-    color: 'var(--color-blue-500)',
-    background: 'bg-blue-500/10',
-    textColor: 'text-blue-700 dark:text-blue-300',
+    id: 'permission',
+    label: permissionLabels.permission,
+    shortLabel: permissionLabels.permission,
+    color: 'var(--color-amber-400)',
+    background: 'bg-amber-500/10',
+    textColor: 'text-amber-700 dark:text-amber-300',
   },
   {
     id: 'absent',
@@ -50,8 +62,8 @@ export const attendanceCategories = [
   },
   {
     id: 'other',
-    label: 'Lainnya',
-    shortLabel: 'Lainnya',
+    label: 'Status Lainnya',
+    shortLabel: 'Status Lainnya',
     color: 'var(--color-default-400)',
     background: 'bg-default-150',
     textColor: 'text-default-700',
@@ -95,19 +107,19 @@ export function reportDates(startDate: string, endDate: string) {
   return { dates, rangeTooLong };
 }
 
-function classifyAttendance(status: string): DayAttendance {
+function classifyAttendance(
+  status: string,
+  permissionDetail?: PermissionLetterType
+): DayAttendance {
   const text = status.trim().toLowerCase().replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
   if (text === 'hadir') return { category: 'present', label: status };
-  if (text === 'izin') return { category: 'permission', label: status };
+  if (text === 'izin') {
+    const category = permissionDetail ?? 'permission';
+    return { category, label: permissionLabels[category] };
+  }
   if (text === 'libur' || text === 'lembur biasa') return { category: 'off', label: status };
   if (text === 'tidak hadir' || text === 'tanpa keterangan') {
     return { category: 'absent', label: 'Tanpa Keterangan' };
-  }
-  if (/^sakit (?:dengan|ada) surat(?: dokter)?$/.test(text)) {
-    return { category: 'sickWithLetter', label: 'Sakit dengan Surat Dokter' };
-  }
-  if (/^sakit (?:tanpa|tidak ada) surat(?: dokter)?$/.test(text)) {
-    return { category: 'sickWithoutLetter', label: 'Sakit tanpa Surat Dokter' };
   }
   return { category: 'other', label: status };
 }
@@ -131,10 +143,16 @@ export function reportEmployees(
 
   return [...roster]
     .filter(([id]) => id.trim())
-    .map(([id, { name, department, position, days }]): ReportEmployee => {
+    .map(([id, { name, department, position, days, permissionDetails }]): ReportEmployee => {
       const attendance: ReportEmployee['days'] = {};
       for (const [date, status] of days) {
-        if (status) attendance[date] = classifyAttendance(status);
+        if (!status) continue;
+        const note =
+          status === dailyIndicators.I.status
+            ? data.permissionNotes[attendanceDayKey(id, date)]
+            : undefined;
+        const detail = note ? permissionLetterType(note) : permissionDetails.get(date);
+        attendance[date] = classifyAttendance(status, detail);
       }
       return {
         id,

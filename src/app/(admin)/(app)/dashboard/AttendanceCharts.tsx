@@ -65,10 +65,16 @@ export function DistributionChart({ report }: { report: AttendanceReport }) {
             ))}
         </dl>
       </div>
+      {report.totals.permission > 0 && (
+        <p className="mt-3 text-xs text-default-600">
+          Izin lainnya mencakup izin karena keperluan lain dan izin sakit yang belum memiliki
+          keterangan mengenai surat dokter.
+        </p>
+      )}
       {report.totals.other > 0 && (
         <p className="mt-3 text-xs text-default-600">
-          Lainnya mencakup status seperti sakit tanpa rincian surat, scan belum lengkap, dan hari
-          yang belum tercatat.
+          Contoh status lainnya adalah pemindaian absensi yang belum lengkap dan hari kerja yang
+          belum tercatat.
         </p>
       )}
     </section>

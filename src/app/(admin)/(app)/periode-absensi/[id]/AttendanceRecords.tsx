@@ -6,13 +6,22 @@ import { addPeriodEmployee, deleteAttendance, saveAttendance } from '../actions'
 import AttendanceImport from '../AttendanceImport';
 import type { Period } from '../periods';
 
-import { fields, manualEmployeeType, type Attendance } from './attendanceData';
+import {
+  fields,
+  formatAttendanceType,
+  manualEmployeeType,
+  type Attendance,
+} from './attendanceData';
 import AttendanceFields from './AttendanceFields';
 
 type Editor =
   | { mode: 'add' | 'employee' }
   | { mode: 'view' | 'edit' | 'delete'; record: Attendance };
 const pageSize = 25;
+
+function displayValue(record: Attendance, key: (typeof fields)[number]['key']) {
+  return key === 'attendanceType' ? formatAttendanceType(record[key]) : record[key];
+}
 
 export default function AttendanceRecords({
   period,
@@ -39,8 +48,10 @@ export default function AttendanceRecords({
   const matches = useMemo(
     () =>
       search
-        ? records.filter(record =>
-            fields.some(({ key }) => record[key].toLowerCase().includes(search))
+        ? records.filter(
+            record =>
+              fields.some(({ key }) => record[key].toLowerCase().includes(search)) ||
+              formatAttendanceType(record.attendanceType).toLowerCase().includes(search)
           )
         : records,
     [records, search]
@@ -179,7 +190,7 @@ export default function AttendanceRecords({
               <tr key={record.id} className="text-sm text-default-800">
                 {fields.map(({ key }) => (
                   <td key={key} className="whitespace-nowrap px-3.5 py-2.5">
-                    {record[key] || '—'}
+                    {displayValue(record, key) || '—'}
                   </td>
                 ))}
                 <td className="px-3.5 py-2.5">
@@ -300,7 +311,7 @@ export default function AttendanceRecords({
                   {fields.map(({ key, label }) => (
                     <div key={key}>
                       <dt className="text-default-500">{label}</dt>
-                      <dd className="break-words">{editor.record[key] || '—'}</dd>
+                      <dd className="break-words">{displayValue(editor.record, key) || '—'}</dd>
                     </div>
                   ))}
                 </dl>

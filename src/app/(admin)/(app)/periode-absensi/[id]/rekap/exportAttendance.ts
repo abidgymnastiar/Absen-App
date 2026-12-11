@@ -1,5 +1,10 @@
 import type { Style } from 'exceljs';
-import { attendanceDayKey, dailyIndicatorEntries, type AttendanceStatus } from '../attendanceData';
+import {
+  attendanceDayKey,
+  dailyIndicators,
+  dailyIndicatorEntries,
+  type AttendanceStatus,
+} from '../attendanceData';
 import template from './attendanceExportStyles.json';
 
 type EmployeeAttendance = {
@@ -8,7 +13,7 @@ type EmployeeAttendance = {
   automaticDays: ReadonlyMap<string, string>;
 };
 
-const totalHeaders = ['Jml Hari Kerja', 'LEMBUR', 'S', 'A+I', 'BG+R', 'TOTAL ABSEN'];
+const totalHeaders = ['Jml Hari Kerja', 'LEMBUR', 'IZIN', 'OFF', 'BG+R', 'TOTAL ABSEN'];
 const statusFills = new Map<string, string>(
   dailyIndicatorEntries.map(([code, { excelFill }]) => [code, excelFill])
 );
@@ -17,7 +22,7 @@ function automaticCode(status: string | undefined) {
   const indicator = dailyIndicatorEntries.find(([, item]) => item.status === status);
   if (indicator) return indicator[0];
   if (!status || status.startsWith('Belum absen') || status === 'Absen belum lengkap') return 'OFF';
-  return status.trim().toLowerCase() === 'sakit' ? 'S' : status.trim().toUpperCase();
+  return status.trim().toUpperCase();
 }
 
 export async function exportAttendance(
@@ -105,11 +110,13 @@ export async function exportAttendance(
     sheet.getCell(row, 3).value = employee.position;
     const effective: string[] = [];
     dates.forEach((date, dateIndex) => {
-      const automatic = automaticCode(employee.automaticDays.get(date));
+      const status = employee.automaticDays.get(date);
+      const automatic = automaticCode(status);
       const key = attendanceDayKey(id, date);
       const manual =
         corrections[key] === 'POT' ? 'POT' : (overtimeStatuses.get(key) ?? corrections[key]);
-      effective.push(manual ?? automatic);
+      const incomplete = automatic === 'OFF' && status !== dailyIndicators.OFF.status;
+      effective.push(manual ?? (incomplete ? '' : automatic));
       for (const [targetRow, status] of [
         [row, automatic],
         [row + 1, manual],
@@ -128,12 +135,14 @@ export async function exportAttendance(
     });
 
     const workDays = effective.filter(code => ['H', 'BC', 'SD', 'CT'].includes(code)).length;
-    const sick = effective.filter(code => code === 'S').length;
-    const absences = effective.filter(code => code === 'A' || code === 'I').length;
+    const permissions = effective.filter(code => code === 'I').length;
+    const absences = effective.filter(code => code === 'A' || code === 'OFF').length;
     const other = effective.filter(code => code === 'BG' || code === 'R').length;
-    [workDays, null, sick, absences, other, sick + absences + other].forEach((value, offset) => {
-      sheet.getCell(row, lastDateColumn + offset + 1).value = value;
-    });
+    [workDays, null, permissions, absences, other, permissions + absences + other].forEach(
+      (value, offset) => {
+        sheet.getCell(row, lastDateColumn + offset + 1).value = value;
+      }
+    );
   });
 
   const buffer = await workbook.xlsx.writeBuffer();
