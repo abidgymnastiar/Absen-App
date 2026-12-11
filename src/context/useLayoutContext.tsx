@@ -113,7 +113,7 @@ const LayoutProvider = ({ children }: { children: ReactNode }) => {
     if (!hasHydrated) return;
 
     const handleResize = () => {
-      const width = window.innerWidth;
+      const width = document.documentElement.clientWidth;
 
       if (width <= 768) {
         changeSideNavSize('offcanvas');

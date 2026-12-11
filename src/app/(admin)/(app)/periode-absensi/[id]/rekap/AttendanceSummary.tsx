@@ -15,8 +15,6 @@ import {
   dailyIndicators,
   dailyIndicatorEntries,
   type AttendanceStatus,
-  getAttendanceScans,
-  getDuplicateAttendance,
   isScheduledHoliday,
   type AttendanceHolidaySchedule,
   type Attendance,
@@ -26,11 +24,11 @@ import AttendanceHolidayDialog from './AttendanceHolidayDialog';
 import AttendanceOvertimeDialog from './AttendanceOvertimeDialog';
 import {
   formatOvertimeDuration,
-  getOvertimeDayStatuses,
   overtimeLabels,
   type AttendanceOvertime,
   type OvertimeType,
 } from '../../overtime';
+import { buildAttendanceRecap } from './buildAttendanceRecap';
 import { exportAttendance } from './exportAttendance';
 
 const employeeNameOrder = new Intl.Collator('id', { sensitivity: 'base', numeric: true });
@@ -112,84 +110,19 @@ export default function AttendanceSummary({
     }
   }
 
-  const roster = new Map<
-    string,
-    {
-      name: string;
-      position: string;
-      days: Map<string, string>;
-      automaticDays: Map<string, string>;
-    }
-  >();
-  const dateSet = new Set(dates);
-  const { byEmployee: scansByEmployee, workDates } = getAttendanceScans(records);
-  const { byEmployee: duplicatesByEmployee, duplicateDayCount } = getDuplicateAttendance(
-    records,
+  const {
+    roster,
     dateSet,
-    workDates
-  );
-  let scanCount = 0;
-  const loggedDates = new Set<string>();
-  for (const record of records) {
-    const employee = roster.get(record.employeeId) ?? {
-      name: record.employeeName,
-      position: record.position,
-      days: new Map<string, string>(),
-      automaticDays: new Map<string, string>(),
-    };
-    if (!employee.position) employee.position = record.position;
-    roster.set(record.employeeId, employee);
-    if (dateSet.has(record.date)) {
-      loggedDates.add(record.date);
-      scanCount++;
-    }
-    const workDate = workDates.get(record.id) ?? record.date;
-    if (dateSet.has(workDate)) {
-      const type = record.attendanceType.trim().toLowerCase();
-      const scans = scansByEmployee.get(record.employeeId)?.get(workDate);
-      const isAbsent = [
-        'a',
-        'alpa',
-        'absen',
-        'alpha',
-        'off',
-        'tidak hadir',
-        'tidak masuk',
-      ].includes(type);
-      let status = record.attendanceType;
-      if (scans?.masuk && scans.keluar) status = 'Hadir';
-      else if (scans?.masuk) status = 'Belum absen keluar';
-      else if (scans?.keluar) status = 'Belum absen masuk';
-      else if (type === 'hadir') status = 'Absen belum lengkap';
-      else if (isAbsent) status = 'Tidak hadir';
-      else if (type === 'l' || type === 'libur') status = 'Libur';
-      else if (type === 'i' || type === 'izin') status = 'Izin';
-      if (type || !employee.automaticDays.has(workDate)) {
-        employee.automaticDays.set(workDate, status);
-      }
-      if (type || !employee.days.has(workDate)) employee.days.set(workDate, status);
-    }
-  }
-
-  const holidayByEmployee = new Map(
-    holidaySchedules.map(({ employeeId, weekday }) => [employeeId, weekday])
-  );
-  const effectiveCorrections = { ...corrections };
-  for (const [employeeId, weekday] of holidayByEmployee) {
-    if (!roster.has(employeeId)) continue;
-    for (const date of dates) {
-      if (isScheduledHoliday(date, weekday)) {
-        const key = attendanceDayKey(employeeId, date);
-        effectiveCorrections[key] ??= 'L';
-      }
-    }
-  }
-
-  for (const [key, correction] of Object.entries(effectiveCorrections)) {
-    const [employeeId, date] = JSON.parse(key) as [string, string];
-    if (dateSet.has(date))
-      roster.get(employeeId)?.days.set(date, dailyIndicators[correction].status);
-  }
+    scansByEmployee,
+    workDates,
+    duplicatesByEmployee,
+    duplicateDayCount,
+    scanCount,
+    loggedDates,
+    holidayByEmployee,
+    effectiveCorrections,
+    overtimeStatuses,
+  } = buildAttendanceRecap({ records, dates, corrections, holidaySchedules, overtimeEntries });
 
   const sortedRoster = [...roster].sort(
     ([aId, a], [bId, b]) =>
@@ -216,7 +149,6 @@ export default function AttendanceSummary({
   const visibleOvertimeColumns = monthlyView ? [] : overtimeColumns;
   const showTotalOvertime = !monthlyView && !showDaily;
   const overtimeByDay = new Map<string, AttendanceOvertime[]>();
-  const overtimeStatuses = getOvertimeDayStatuses(overtimeEntries);
   const overtimeTotalsByEmployee = new Map<string, Record<OvertimeType, number>>();
   for (const entry of overtimeEntries) {
     const key = attendanceDayKey(entry.employeeId, entry.date);
@@ -228,11 +160,6 @@ export default function AttendanceSummary({
       totals[entry.type] += entry.minutes;
       overtimeTotalsByEmployee.set(entry.employeeId, totals);
     }
-  }
-  for (const [key, status] of overtimeStatuses) {
-    if (status !== 'H' || corrections[key] === 'POT') continue;
-    const [employeeId, date] = JSON.parse(key) as [string, string];
-    if (dateSet.has(date)) roster.get(employeeId)?.days.set(date, dailyIndicators.H.status);
   }
   const presentDaysByEmployee = new Map<string, number>();
   for (const [id, employee] of roster) {
