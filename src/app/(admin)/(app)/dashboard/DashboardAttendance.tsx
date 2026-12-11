@@ -113,18 +113,18 @@ export default function DashboardAttendance({
         aria-label="Filter dashboard"
         className="rounded-xl border border-default-200 bg-card p-3.5 shadow-sm sm:p-4"
       >
-        <div className="grid items-start gap-3 @xl:grid-cols-2 @3xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_auto] @3xl:items-center @3xl:gap-4">
-          <label className="flex min-w-0 items-center gap-3 @3xl:border-e @3xl:border-default-200 @3xl:pe-4">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+        <div className="grid items-start gap-3 @xl:grid-cols-2 @3xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_auto] @3xl:gap-x-4 @3xl:gap-y-1.5">
+          <label className="flex min-w-0 items-center gap-3 @3xl:row-span-2 @3xl:grid @3xl:grid-cols-[auto_minmax(0,1fr)] @3xl:grid-rows-subgrid @3xl:items-start @3xl:gap-y-1.5 @3xl:border-e @3xl:border-default-200 @3xl:pe-4">
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary @3xl:row-span-2 @3xl:self-center">
               <LuCalendarDays className="size-5" aria-hidden="true" />
             </span>
-            <span className="block min-w-0 flex-1">
-              <span className="mb-1.5 block text-sm font-semibold text-default-950">
+            <span className="block min-w-0 flex-1 @3xl:contents">
+              <span className="mb-1.5 block text-sm font-semibold text-default-950 @3xl:mb-0">
                 Periode Absensi
               </span>
               <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                 <select
-                  className="form-input h-9 min-w-0 flex-1 bg-card text-sm font-medium @6xl:min-w-32"
+                  className="form-input min-w-0 flex-1 bg-card text-sm font-medium @6xl:min-w-32"
                   value={dashboard?.period.id ?? ''}
                   aria-label="Periode Absensi"
                   disabled={!periods.length || changingPeriod}
@@ -152,16 +152,16 @@ export default function DashboardAttendance({
               </span>
             </span>
           </label>
-          <label className="flex min-w-0 items-center gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+          <label className="flex min-w-0 items-center gap-3 @3xl:row-span-2 @3xl:grid @3xl:grid-cols-[auto_minmax(0,1fr)] @3xl:grid-rows-subgrid @3xl:items-start @3xl:gap-y-1.5">
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary @3xl:row-span-2 @3xl:self-center">
               <LuUsers className="size-5" aria-hidden="true" />
             </span>
-            <span className="block min-w-0 flex-1">
-              <span className="mb-1.5 block text-sm font-semibold text-default-950">
+            <span className="block min-w-0 flex-1 @3xl:contents">
+              <span className="mb-1.5 block text-sm font-semibold text-default-950 @3xl:mb-0">
                 Jenis Pengupahan
               </span>
               <select
-                className="form-input h-9 min-w-0 bg-card text-sm"
+                className="form-input min-w-0 bg-card text-sm"
                 value={payType}
                 disabled={!dashboard || changingPeriod}
                 onChange={event => setPayType(event.target.value as PayTypeFilter)}
@@ -177,12 +177,12 @@ export default function DashboardAttendance({
           </label>
           <button
             type="button"
-            className="btn min-h-10 shrink-0 whitespace-nowrap rounded-lg bg-primary px-4 text-white disabled:opacity-55 @xl:col-span-2 @xl:justify-self-end @3xl:col-span-1"
+            className="btn h-9.25 shrink-0 whitespace-nowrap rounded-lg bg-primary px-4 text-white disabled:opacity-55 @xl:col-span-2 @xl:justify-self-end @3xl:col-span-1 @3xl:col-start-3 @3xl:row-start-2"
             disabled={!report?.employeeWorkDays || exporting || changingPeriod}
             onClick={downloadReport}
           >
             <LuDownload className="size-4" aria-hidden="true" />
-            {exporting ? 'Menyiapkan Excel…' : 'Unduh Laporan'}
+            {exporting ? 'Menyiapkan PDF…' : 'Unduh Laporan'}
           </button>
         </div>
         {exportError && (
