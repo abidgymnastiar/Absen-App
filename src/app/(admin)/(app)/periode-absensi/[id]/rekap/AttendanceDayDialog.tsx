@@ -1,6 +1,15 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { LuArrowLeft, LuCalendarDays, LuList, LuPencil, LuPlus, LuTrash2 } from 'react-icons/lu';
+import {
+  LuArrowLeft,
+  LuCalendarDays,
+  LuCheck,
+  LuChevronDown,
+  LuList,
+  LuPencil,
+  LuPlus,
+  LuTrash2,
+} from 'react-icons/lu';
 import { deleteAttendanceOvertime, saveAttendance, saveAttendanceCorrection } from '../../actions';
 import {
   formatOvertimeDuration,
@@ -13,9 +22,14 @@ import {
   dailyIndicatorEntries,
   formatAttendanceType,
   offsetAttendanceDate,
+  permissionLabels,
+  resolvePermissionCategory,
   type Attendance,
   type AttendanceDayScans,
+  type AttendancePermission,
   type AttendanceStatus,
+  type PermissionCategory,
+  type PermissionLetterType,
 } from '../attendanceData';
 import AttendanceFields from '../AttendanceFields';
 import { useDialogBackdropDismiss } from './useDialogBackdropDismiss';
@@ -24,6 +38,7 @@ const formatWorkDate = new Intl.DateTimeFormat('id-ID', {
   dateStyle: 'long',
   timeZone: 'UTC',
 });
+const permissionCategories = Object.keys(permissionLabels) as PermissionCategory[];
 
 export default function AttendanceDayDialog({
   periodId,
@@ -32,7 +47,8 @@ export default function AttendanceDayDialog({
   date,
   type,
   correction,
-  permissionNote,
+  permission,
+  importedPermission,
   monthly,
   scheduledHoliday,
   scans,
@@ -49,7 +65,8 @@ export default function AttendanceDayDialog({
   date: string;
   type?: string;
   correction?: AttendanceStatus;
-  permissionNote?: string;
+  permission?: AttendancePermission;
+  importedPermission?: PermissionLetterType;
   monthly: boolean;
   scheduledHoliday: boolean;
   scans?: AttendanceDayScans;
@@ -71,9 +88,16 @@ export default function AttendanceDayDialog({
   const backdropDismiss = useDialogBackdropDismiss(pending);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  const [permissionDraft, setPermissionDraft] = useState<string | null>(null);
-  const note = permissionDraft ?? permissionNote ?? '';
-  const noteChanged = note.trim() !== (permissionNote ?? '');
+  const [permissionEditor, setPermissionEditor] = useState<
+    { kind: 'category' } | { kind: 'note'; note: string } | null
+  >(null);
+  const permissionOptionsId = useId();
+  const permissionTrigger = useRef<HTMLButtonElement>(null);
+  const firstPermissionOption = useRef<HTMLButtonElement>(null);
+  const permissionNoteInput = useRef<HTMLTextAreaElement>(null);
+  const showingPermissionOptions = permissionEditor?.kind === 'category';
+  const editingPermissionNote = permissionEditor?.kind === 'note';
+  const selectedPermission = resolvePermissionCategory(permission, importedPermission);
   const [overtimeToDelete, setOvertimeToDelete] = useState<OvertimeType | null>(null);
   const [deleteError, setDeleteError] = useState('');
   const regularOvertime = overtimeEntries.find(entry => entry.type === 'LB');
@@ -101,6 +125,11 @@ export default function AttendanceDayDialog({
   useEffect(() => {
     if (dialog.current && !dialog.current.open) dialog.current.showModal();
   }, []);
+
+  useEffect(() => {
+    if (showingPermissionOptions) firstPermissionOption.current?.focus();
+    if (editingPermissionNote) permissionNoteInput.current?.focus();
+  }, [showingPermissionOptions, editingPermissionNote]);
 
   useEffect(() => {
     const region = historyTable.current;
@@ -181,18 +210,33 @@ export default function AttendanceDayDialog({
     }
   }
 
-  async function changeStatus(status: AttendanceStatus | null, description = '') {
+  function openPermissionEditor(editor: NonNullable<typeof permissionEditor>) {
+    setMessage('');
+    setError('');
+    setPermissionEditor(editor);
+  }
+
+  function closePermissionOptions() {
+    setPermissionEditor(null);
+    permissionTrigger.current?.focus();
+  }
+
+  async function changeStatus(
+    status: AttendanceStatus | null,
+    note?: string,
+    category?: PermissionCategory
+  ) {
     if (pending) return;
     setPending(true);
     setError('');
     setMessage('');
     try {
-      await saveAttendanceCorrection(periodId, employeeId, date, status, description);
-      setPermissionDraft(null);
+      await saveAttendanceCorrection(periodId, employeeId, date, status, note, category);
+      setPermissionEditor(null);
       setMessage(
         status === 'I'
           ? correction === 'I'
-            ? 'Keterangan izin tersimpan.'
+            ? 'Perubahan izin tersimpan.'
             : 'Izin tersimpan.'
           : 'Status harian tersimpan.'
       );
@@ -371,13 +415,27 @@ export default function AttendanceDayDialog({
                       .map(([code, { label, color }]) => (
                         <button
                           key={code}
+                          ref={code === 'I' ? permissionTrigger : undefined}
                           type="button"
                           className={`btn btn-sm ${color} ${correction === code ? 'ring-2 ring-primary ring-offset-1' : ''}`}
                           aria-pressed={correction === code}
-                          disabled={pending || !employeeId || (code === 'I' && correction === 'I')}
-                          onClick={() => changeStatus(code)}
+                          aria-expanded={code === 'I' ? showingPermissionOptions : undefined}
+                          aria-controls={
+                            code === 'I' && showingPermissionOptions
+                              ? permissionOptionsId
+                              : undefined
+                          }
+                          disabled={
+                            pending || !employeeId || (code === 'I' && editingPermissionNote)
+                          }
+                          onClick={() => {
+                            if (code !== 'I') void changeStatus(code);
+                            else if (showingPermissionOptions) closePermissionOptions();
+                            else openPermissionEditor({ kind: 'category' });
+                          }}
                         >
                           {code} · {monthly && code === 'H' ? 'Hadir' : label}
+                          {code === 'I' && <LuChevronDown className="size-4" aria-hidden="true" />}
                         </button>
                       ))}
                     {!monthly && (
@@ -392,23 +450,71 @@ export default function AttendanceDayDialog({
                       </button>
                     )}
                   </div>
-                  {correction === 'I' && permissionDraft !== null && (
+                  {showingPermissionOptions && (
+                    <div
+                      id={permissionOptionsId}
+                      role="group"
+                      aria-label="Jenis izin"
+                      className="w-full overflow-hidden rounded-md border border-default-200 bg-card sm:w-fit"
+                      onKeyDown={event => {
+                        if (event.key === 'Escape' && !pending) {
+                          event.preventDefault();
+                          closePermissionOptions();
+                        }
+                      }}
+                    >
+                      {permissionCategories.map((category, index) => {
+                        const selected = correction === 'I' && category === selectedPermission;
+                        return (
+                          <button
+                            key={category}
+                            ref={index === 0 ? firstPermissionOption : undefined}
+                            type="button"
+                            aria-current={selected ? true : undefined}
+                            className="flex w-full cursor-pointer items-center justify-between gap-3 px-3 py-2.5 text-start text-sm text-default-800 hover:bg-default-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary disabled:cursor-wait aria-[current=true]:bg-primary/10"
+                            disabled={pending}
+                            onClick={() => {
+                              if (correction === 'I' && category === permission?.category) {
+                                closePermissionOptions();
+                              } else {
+                                void changeStatus('I', permission?.note, category);
+                              }
+                            }}
+                          >
+                            {permissionLabels[category]}
+                            {selected && (
+                              <LuCheck
+                                className="size-4 shrink-0 text-primary"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {permissionEditor?.kind === 'note' && (
                     <form
                       className="space-y-2"
                       onSubmit={event => {
                         event.preventDefault();
-                        if (noteChanged) void changeStatus('I', note);
+                        if (permissionEditor.note.trim() !== (permission?.note ?? '')) {
+                          void changeStatus('I', permissionEditor.note, permission?.category);
+                        }
                       }}
                     >
                       <label className="block space-y-1 text-sm">
                         <span>Keterangan izin (opsional)</span>
                         <textarea
+                          ref={permissionNoteInput}
                           name="note"
                           className="form-input"
                           rows={2}
                           maxLength={500}
-                          value={note}
-                          onChange={event => setPermissionDraft(event.target.value)}
+                          value={permissionEditor.note}
+                          onChange={event =>
+                            setPermissionEditor({ kind: 'note', note: event.target.value })
+                          }
                           disabled={pending}
                         />
                       </label>
@@ -418,7 +524,7 @@ export default function AttendanceDayDialog({
                           className="btn btn-sm border border-default-200"
                           disabled={pending}
                           onClick={() => {
-                            setPermissionDraft(null);
+                            setPermissionEditor(null);
                             setError('');
                           }}
                         >
@@ -427,14 +533,16 @@ export default function AttendanceDayDialog({
                         <button
                           type="submit"
                           className="btn btn-sm bg-primary text-white"
-                          disabled={pending || !noteChanged}
+                          disabled={
+                            pending || permissionEditor.note.trim() === (permission?.note ?? '')
+                          }
                         >
-                          Simpan keterangan
+                          {pending ? 'Menyimpan…' : 'Simpan keterangan'}
                         </button>
                       </div>
                     </form>
                   )}
-                  {correction === 'I' && permissionDraft === null && (
+                  {correction === 'I' && !editingPermissionNote && (
                     <div className="overflow-hidden rounded-md border border-default-200">
                       <table className="w-full table-fixed text-sm">
                         <thead className="bg-default-100 text-default-700">
@@ -450,31 +558,25 @@ export default function AttendanceDayDialog({
                         <tbody>
                           <tr>
                             <td className="whitespace-pre-wrap break-words px-3 py-2">
-                              {permissionNote || '—'}
+                              <span className="block font-medium">
+                                {permissionLabels[selectedPermission]}
+                              </span>
+                              {permission?.note && <span className="block">{permission.note}</span>}
                             </td>
                             <td className="px-3 py-2 text-end">
                               <button
                                 type="button"
                                 className="btn btn-sm border border-default-200"
                                 disabled={pending}
-                                aria-label={
-                                  permissionNote ? 'Edit keterangan izin' : 'Tambah keterangan izin'
+                                aria-label="Edit keterangan izin"
+                                onClick={() =>
+                                  openPermissionEditor({
+                                    kind: 'note',
+                                    note: permission?.note ?? '',
+                                  })
                                 }
-                                onClick={() => {
-                                  setMessage('');
-                                  setError('');
-                                  setPermissionDraft(permissionNote ?? '');
-                                }}
                               >
-                                {permissionNote ? (
-                                  <>
-                                    <LuPencil className="size-4" aria-hidden="true" /> Edit
-                                  </>
-                                ) : (
-                                  <>
-                                    <LuPlus className="size-4" aria-hidden="true" /> Tambah
-                                  </>
-                                )}
+                                <LuPencil className="size-4" aria-hidden="true" /> Edit
                               </button>
                             </td>
                           </tr>

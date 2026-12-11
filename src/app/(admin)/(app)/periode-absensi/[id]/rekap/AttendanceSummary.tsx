@@ -18,6 +18,7 @@ import {
   type AttendanceStatus,
   isScheduledHoliday,
   type AttendanceHolidaySchedule,
+  type AttendancePermission,
   type Attendance,
 } from '../attendanceData';
 import AttendanceDayDialog from './AttendanceDayDialog';
@@ -56,7 +57,7 @@ export default function AttendanceSummary({
   period,
   records,
   corrections,
-  permissionNotes,
+  permissions,
   holidaySchedules,
   overtimeEntries,
   assignments,
@@ -64,7 +65,7 @@ export default function AttendanceSummary({
   period: Period;
   records: Attendance[];
   corrections: Record<string, AttendanceStatus>;
-  permissionNotes: Record<string, string>;
+  permissions: Record<string, AttendancePermission>;
   holidaySchedules: AttendanceHolidaySchedule[];
   overtimeEntries: AttendanceOvertime[];
   assignments: EmployeePayTypes;
@@ -478,7 +479,7 @@ export default function AttendanceSummary({
                               aria-haspopup="dialog"
                               title={
                                 status === dailyIndicators.I.status
-                                  ? permissionNotes[dayKey]
+                                  ? permissions[dayKey]?.note
                                   : undefined
                               }
                               aria-label={`Edit absensi ${employee.name} pada ${date}, ${hasRegularOvertime ? overtimeLabels.LB : `${status || 'Belum tercatat'}${hasOvertime ? ', ada lembur' : ''}`}`}
@@ -628,7 +629,10 @@ export default function AttendanceSummary({
           type={selection.type}
           monthly={getEmployeePayType(assignments, selection.employeeId) === 'BULANAN'}
           correction={corrections[attendanceDayKey(selection.employeeId, selection.date)]}
-          permissionNote={permissionNotes[attendanceDayKey(selection.employeeId, selection.date)]}
+          permission={permissions[attendanceDayKey(selection.employeeId, selection.date)]}
+          importedPermission={roster
+            .get(selection.employeeId)
+            ?.permissionDetails.get(selection.date)}
           scans={scansByEmployee.get(selection.employeeId)?.get(selection.date)}
           scheduledHoliday={isScheduledHoliday(
             selection.date,

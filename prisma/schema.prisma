@@ -63,12 +63,13 @@ enum AttendanceStatus {
 }
 
 model AttendanceCorrection {
-  dataGroupId BigInt           @map("data_group_id")
-  dataGroup   DataGroup        @relation(fields: [dataGroupId], references: [id], onDelete: Cascade)
-  employeeId  String           @map("employee_id") @db.VarChar(50)
-  date        DateTime         @map("attendance_date") @db.Date
-  status      AttendanceStatus
-  note        String?          @db.VarChar(500)
+  dataGroupId        BigInt           @map("data_group_id")
+  dataGroup          DataGroup        @relation(fields: [dataGroupId], references: [id], onDelete: Cascade)
+  employeeId         String           @map("employee_id") @db.VarChar(50)
+  date               DateTime         @map("attendance_date") @db.Date
+  status             AttendanceStatus
+  note               String?          @db.VarChar(500)
+  permissionCategory String?          @map("permission_category") @db.VarChar(32)
 
   @@id([dataGroupId, employeeId, date])
   @@map("attendance_corrections")

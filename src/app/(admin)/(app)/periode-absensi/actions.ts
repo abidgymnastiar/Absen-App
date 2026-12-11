@@ -4,7 +4,13 @@ import { revalidatePath } from 'next/cache';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { databaseId } from './db';
-import { dailyIndicators, manualEmployeeType, type AttendanceStatus } from './[id]/attendanceData';
+import {
+  dailyIndicators,
+  isPermissionCategory,
+  manualEmployeeType,
+  type AttendanceStatus,
+  type PermissionCategory,
+} from './[id]/attendanceData';
 import { attendanceInput } from './attendanceInput';
 import type { AttendanceOvertime } from './overtime';
 
@@ -123,16 +129,21 @@ export async function saveAttendanceCorrection(
   employeeId: string,
   date: string,
   status: AttendanceStatus | null,
-  note = ''
+  note = '',
+  category?: PermissionCategory
 ) {
   if (typeof note !== 'string' || note.trim().length > 500) {
     throw new Error('Keterangan izin maksimal 500 karakter.');
+  }
+  if (category !== undefined && (status !== 'I' || !isPermissionCategory(category))) {
+    throw new Error('Jenis izin tidak valid.');
   }
   await updateAttendanceCorrections(
     periodId,
     [{ employeeId, date }],
     status,
-    status === 'I' ? note.trim() || null : null
+    status === 'I' ? note.trim() || null : null,
+    category ?? null
   );
 }
 
@@ -200,7 +211,8 @@ async function updateAttendanceCorrections(
   periodId: string,
   days: AttendanceDay[],
   status: AttendanceStatus | null,
-  note: string | null
+  note: string | null,
+  category: PermissionCategory | null
 ) {
   const dataGroupId = databaseId(periodId);
   if (
@@ -269,16 +281,20 @@ async function updateAttendanceCorrections(
 
     const values = entries.map(
       ({ employeeId, date }) =>
-        Prisma.sql`(${dataGroupId}, ${employeeId}, CAST(${date} AS DATE), CAST(${status} AS "AttendanceStatus"), ${note})`
+        Prisma.sql`(${dataGroupId}, ${employeeId}, CAST(${date} AS DATE), CAST(${status} AS "AttendanceStatus"), ${note}, ${category})`
     );
     await prisma.$executeRaw`
-      INSERT INTO attendance_corrections (data_group_id, employee_id, attendance_date, status, note)
+      INSERT INTO attendance_corrections (
+        data_group_id, employee_id, attendance_date, status, note, permission_category
+      )
       VALUES ${Prisma.join(values)}
       ON CONFLICT (data_group_id, employee_id, attendance_date)
-      DO UPDATE SET status = CAST(${status} AS "AttendanceStatus"), note = ${note}
+      DO UPDATE SET status = EXCLUDED.status, note = EXCLUDED.note,
+        permission_category = EXCLUDED.permission_category
     `;
   }
   revalidatePath('/periode-absensi', 'layout');
+  revalidatePath('/dashboard');
 }
 
 export async function saveAttendanceOvertime(

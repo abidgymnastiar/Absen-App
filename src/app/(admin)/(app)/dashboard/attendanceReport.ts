@@ -1,8 +1,9 @@
 import {
   attendanceDayKey,
   dailyIndicators,
-  permissionLetterType,
-  type PermissionLetterType,
+  permissionLabels,
+  resolvePermissionCategory,
+  type PermissionCategory,
 } from '../periode-absensi/[id]/attendanceData';
 import { buildAttendanceRecap } from '../periode-absensi/[id]/rekap/buildAttendanceRecap';
 import type { getPeriod } from '../periode-absensi/db';
@@ -12,12 +13,6 @@ import {
   type EmployeePayTypes,
   type PayTypeFilter,
 } from '../periode-absensi/payTypes';
-
-const permissionLabels = {
-  sickWithLetter: 'Izin Sakit dengan Surat Keterangan Dokter',
-  sickWithoutLetter: 'Izin Sakit tanpa Surat Keterangan Dokter',
-  permission: 'Izin Lainnya',
-} as const;
 
 export const attendanceCategories = [
   {
@@ -109,12 +104,12 @@ export function reportDates(startDate: string, endDate: string) {
 
 function classifyAttendance(
   status: string,
-  permissionDetail?: PermissionLetterType
+  permissionCategory?: PermissionCategory
 ): DayAttendance {
   const text = status.trim().toLowerCase().replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
   if (text === 'hadir') return { category: 'present', label: status };
   if (text === 'izin') {
-    const category = permissionDetail ?? 'permission';
+    const category = permissionCategory ?? 'permission';
     return { category, label: permissionLabels[category] };
   }
   if (text === 'libur' || text === 'lembur biasa') return { category: 'off', label: status };
@@ -147,12 +142,14 @@ export function reportEmployees(
       const attendance: ReportEmployee['days'] = {};
       for (const [date, status] of days) {
         if (!status) continue;
-        const note =
+        const permissionCategory =
           status === dailyIndicators.I.status
-            ? data.permissionNotes[attendanceDayKey(id, date)]
+            ? resolvePermissionCategory(
+                data.permissions[attendanceDayKey(id, date)],
+                permissionDetails.get(date)
+              )
             : undefined;
-        const detail = note ? permissionLetterType(note) : permissionDetails.get(date);
-        attendance[date] = classifyAttendance(status, detail);
+        attendance[date] = classifyAttendance(status, permissionCategory);
       }
       return {
         id,

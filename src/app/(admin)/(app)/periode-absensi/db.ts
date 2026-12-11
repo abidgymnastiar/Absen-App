@@ -1,6 +1,11 @@
 import { prisma } from '@/lib/prisma';
 import type { AttendanceLog, DataGroup } from '@prisma/client';
-import { attendanceDayKey, type Attendance } from './[id]/attendanceData';
+import {
+  attendanceDayKey,
+  isPermissionCategory,
+  type Attendance,
+  type AttendancePermission,
+} from './[id]/attendanceData';
 import type { Period } from './periods';
 import type { EmployeePayTypes } from './payTypes';
 
@@ -83,7 +88,15 @@ export async function getPeriod(id: string) {
     where: { id: groupId },
     include: {
       attendanceHolidaySchedules: { select: { employeeId: true, weekday: true } },
-      attendanceCorrections: { select: { employeeId: true, date: true, status: true, note: true } },
+      attendanceCorrections: {
+        select: {
+          employeeId: true,
+          date: true,
+          status: true,
+          note: true,
+          permissionCategory: true,
+        },
+      },
       attendanceLogs: { orderBy: [{ attendanceDate: 'asc' }, { scanTime: 'asc' }, { id: 'asc' }] },
     },
   });
@@ -93,12 +106,16 @@ export async function getPeriod(id: string) {
     period: toPeriod(group, dated[0]?.attendanceDate ?? null, dated.at(-1)?.attendanceDate ?? null),
     records: group.attendanceLogs.map(toAttendance),
     holidaySchedules: group.attendanceHolidaySchedules,
-    permissionNotes: Object.fromEntries(
-      group.attendanceCorrections.flatMap(({ employeeId, date, status, note }) =>
-        status === 'I' && note
-          ? [[attendanceDayKey(employeeId, date.toISOString().slice(0, 10)), note] as const]
-          : []
-      )
+    permissions: Object.fromEntries<AttendancePermission>(
+      group.attendanceCorrections
+        .filter(({ status }) => status === 'I')
+        .map(({ employeeId, date, note, permissionCategory }) => [
+          attendanceDayKey(employeeId, date.toISOString().slice(0, 10)),
+          {
+            category: isPermissionCategory(permissionCategory) ? permissionCategory : undefined,
+            note: note ?? undefined,
+          },
+        ])
     ),
     corrections: Object.fromEntries(
       group.attendanceCorrections.map(({ employeeId, date, status }) => [

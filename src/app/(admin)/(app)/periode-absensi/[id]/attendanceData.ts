@@ -54,7 +54,22 @@ export type Attendance = { id: string } & Record<(typeof fields)[number]['key'],
 
 export const manualEmployeeType = 'Karyawan manual';
 
-export type PermissionLetterType = 'sickWithLetter' | 'sickWithoutLetter';
+export const permissionLabels = {
+  sickWithLetter: 'Izin Sakit dengan Surat Keterangan Dokter',
+  sickWithoutLetter: 'Izin Sakit tanpa Surat Keterangan Dokter',
+  permission: 'Izin Lainnya',
+} as const;
+
+export type PermissionCategory = keyof typeof permissionLabels;
+export type PermissionLetterType = Exclude<PermissionCategory, 'permission'>;
+export type AttendancePermission = {
+  category?: PermissionCategory;
+  note?: string;
+};
+
+export function isPermissionCategory(value: unknown): value is PermissionCategory {
+  return typeof value === 'string' && Object.hasOwn(permissionLabels, value);
+}
 
 function normalizePermissionText(text: string) {
   return text
@@ -87,6 +102,17 @@ export function permissionLetterType(value: string): PermissionLetterType | unde
   ) {
     return 'sickWithLetter';
   }
+}
+
+export function resolvePermissionCategory(
+  permission?: AttendancePermission,
+  importedCategory?: PermissionLetterType
+): PermissionCategory {
+  return (
+    permission?.category ??
+    (permission?.note ? permissionLetterType(permission.note) : importedCategory) ??
+    'permission'
+  );
 }
 
 export type AttendanceHolidaySchedule = { employeeId: string; weekday: number };
