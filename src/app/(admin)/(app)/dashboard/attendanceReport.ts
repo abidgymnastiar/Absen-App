@@ -212,3 +212,13 @@ export function summarizeReport(employees: ReportEmployee[], dates: string[]) {
 }
 
 export type AttendanceReport = ReturnType<typeof summarizeReport>;
+
+export function compareAttendanceRates(
+  a: AttendanceReport['rows'][number],
+  b: AttendanceReport['rows'][number],
+  direction: 'ascending' | 'descending'
+) {
+  if (!a.workDays || !b.workDays) return Number(!a.workDays) - Number(!b.workDays);
+  const difference = a.counts.present * b.workDays - b.counts.present * a.workDays;
+  return direction === 'ascending' ? difference : -difference;
+}

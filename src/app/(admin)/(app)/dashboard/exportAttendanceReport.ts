@@ -3,7 +3,12 @@ import pdfFonts from 'pdfmake/build/vfs_fonts';
 import type { Content, ContentText, TableCell, TDocumentDefinitions } from 'pdfmake/interfaces';
 import type { Period } from '../periode-absensi/periods';
 import { payTypeLabels, type PayTypeFilter } from '../periode-absensi/payTypes';
-import { attendanceCategories, formatRate, type AttendanceReport } from './attendanceReport';
+import {
+  attendanceCategories,
+  compareAttendanceRates,
+  formatRate,
+  type AttendanceReport,
+} from './attendanceReport';
 import {
   attendanceDistributionSvg,
   attendanceReportColors,
@@ -303,14 +308,12 @@ function buildReportPdf(
     first && last ? date.formatRange(new Date(first.date), new Date(last.date)) : period.name;
   const payTypeLabel = payType === 'ALL' ? 'Semua jenis pengupahan' : payTypeLabels[payType];
   const eligibleRows = report.rows.filter(row => row.workDays > 0);
-  const attendanceRate = (row: AttendanceReport['rows'][number]) =>
-    row.counts.present / row.workDays;
   const lowestAttendance = eligibleRows
     .filter(row => row.counts.present < row.workDays)
-    .sort((a, b) => attendanceRate(a) - attendanceRate(b))
+    .sort((a, b) => compareAttendanceRates(a, b, 'ascending'))
     .slice(0, 5);
   const highestAttendance = eligibleRows
-    .sort((a, b) => attendanceRate(b) - attendanceRate(a))
+    .sort((a, b) => compareAttendanceRates(a, b, 'descending'))
     .slice(0, 3);
 
   return {
