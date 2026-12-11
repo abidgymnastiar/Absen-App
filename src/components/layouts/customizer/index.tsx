@@ -1,13 +1,11 @@
 import { TbX } from 'react-icons/tb';
 import SimplebarClient from '@/components/client-wrapper/SimplebarClient';
-import { buyLink } from '@/helpers/constants';
 import Direction from './Direction';
 import FullScreenToggle from './FullScreenToggle';
 import Reset from './Reset';
 import SidenavColor from './SidenavColor';
 import SidenavView from './SidenavView';
 import ThemeMode from './ThemeMode';
-import Link from 'next/link';
 
 const Customizer = () => {
   return (
@@ -42,13 +40,8 @@ const Customizer = () => {
           </div>
         </SimplebarClient>
 
-        <div className="p-4 flex border-t border-dashed border-default-900/10">
-          <div className="flex w-full gap-4">
-            <Reset />
-            <Link href={buyLink} target="_blank" className="btn bg-primary text-white grow">
-              Buy Now
-            </Link>
-          </div>
+        <div className="p-4 border-t border-dashed border-default-900/10">
+          <Reset />
         </div>
       </div>
     </div>

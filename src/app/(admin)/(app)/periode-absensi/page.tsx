@@ -19,7 +19,7 @@ export default async function Page({
   const data = current ? await getPeriod(current.id) : null;
   return (
     <main>
-      <PageBreadcrumb title="Periode Absensi" subtitle="Apps" />
+      <PageBreadcrumb title="Periode Absensi" subtitle="Absensi & Penggajian" />
       <AttendancePeriods key={current?.id} periods={periods} current={current} />
       {data &&
         (tab === 'rekap' || tab === 'pengaturan' ? (

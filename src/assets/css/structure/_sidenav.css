@@ -42,31 +42,19 @@ Sidenav Menu
         @apply whitespace-nowrap transition-all;
       }
 
-      > .menu-arrow {
-        @apply ms-auto text-sm transition-all rtl:rotate-180 hs-accordion-active:rotate-90;
-      }
-
-      &:is(.open, .active, :active, :focus) {
+      &:is(:active, :focus) {
         color: var(--sidenav-item-active-color);
       }
 
       &:is(:hover) {
         color: var(--sidenav-item-hover-color);
       }
-
-      .badge {
-        @apply size-4 ms-auto flex justify-center items-center font-semibold text-[.75em];
-      }
-    }
-
-    &.active .menu-link.active .menu-arrow {
-      @apply rotate-90;
     }
   }
 
   > .menu-item {
     > .menu-link {
-      &:is(.open, .active, :active, :focus) {
+      &:is(:active, :focus) {
         background-color: var(--sidenav-item-active-bg);
       }
 
@@ -78,26 +66,6 @@ Sidenav Menu
     &.active > .menu-link {
       background-color: var(--sidenav-item-active-bg);
       color: var(--sidenav-item-active-color);
-    }
-  }
-
-  /* Sub Level Menu */
-  .sub-menu {
-    @apply ps-7.5 w-full overflow-hidden transition-all duration-300;
-
-    .menu-item  {
-      @apply mt-1
-    }
-    .sub-menu {
-      @apply -ms-(--sidenav-item-icon-size);
-    }
-
-    .menu-link::before {
-      @apply content-[''] inline-block absolute -start-3 size-1 rounded-full bg-current/50;
-    }
-
-    .menu-link.active {
-      @apply bg-transparent before:bg-current text-(--sidenav-item-active-color);
     }
   }
 }
@@ -126,20 +94,8 @@ html[data-sidenav-size='hover'] {
       display: none;
     }
 
-    .menu-item {
-      .menu-link {
-        .menu-text,
-        .menu-arrow,
-        .badge {
-          visibility: hidden;
-        }
-      }
-
-      .sub-menu {
-        margin-top: 0;
-        visibility: hidden !important;
-        height: 0;
-      }
+    .menu-link .menu-text {
+      visibility: hidden;
     }
 
     .menu-title {
@@ -232,49 +188,9 @@ html[data-sidenav-size='sm'] {
         > .menu-link {
           transition: none;
 
-          &::before,
-          > .menu-text,
-          > .menu-arrow,
-          > .badge {
+          > .menu-text {
             transition: none;
             display: none;
-          }
-        }
-
-        .sub-menu {
-          margin-top: 0;
-          display: none !important;
-          height: inherit !important;
-        }
-
-        &:hover {
-          > .sub-menu {
-            display: block !important;
-            inset-inline-start: 100%;
-            overflow: visible;
-            position: absolute;
-            height: inherit !important;
-            transition: none;
-            padding-inline-start: 0;
-            background: var(--sidenav-background);
-            width: calc(var(--spacing-sidenav-width) - var(--spacing-sidenav-width-sm));
-            @apply border border-current/10;
-
-            > .menu-item {
-              > .menu-link {
-                z-index: 5;
-
-                > .menu-arrow,
-                > .menu-text {
-                  display: block;
-                }
-              }
-
-              .sub-menu {
-                top: 0;
-                @apply ms-0;
-              }
-            }
           }
         }
       }
@@ -304,35 +220,12 @@ html[data-sidenav-size='sm'] {
               width: calc(var(--spacing-sidenav-width) - var(--spacing-sidenav-width-sm));
               padding: var(--sidenav-link-padding-y) var(--sidenav-link-padding-x);
               inset-inline-start: 100%;
-              @apply absolute flex items-center border border-solid border-default-500/20;
+              @apply absolute flex items-center border border-solid border-default-500/20 rounded-md;
             }
           }
         }
 
-        > .menu-link {
-          &.hs-accordion-toggle {
-            > .menu-text {
-              @apply rounded-t-md;
-            }
-          }
-
-          &:not(.hs-accordion-toggle) {
-            > .menu-text {
-              @apply rounded-md;
-            }
-          }
-        }
-
-        > .sub-menu {
-          @apply rounded-b-md;
-
-          .sub-menu {
-            @apply rounded-md;
-          }
-        }
-
-        > .menu-link > .menu-text,
-        .sub-menu {
+        > .menu-link > .menu-text {
           @apply ms-4.5;
         }
       }
@@ -356,26 +249,6 @@ html[data-sidenav-size='md'] {
 
       .menu-link {
         @apply flex-col text-center;
-
-        .badge,
-        .menu-arrow {
-          @apply hidden;
-        }
-      }
-
-      /* Mutli Level Menu */
-      .sub-menu {
-        @apply ps-0;
-
-        .menu-link {
-          .menu-arrow {
-            @apply ms-0 block;
-          }
-        }
-
-        .menu-text {
-          @apply ps-0;
-        }
       }
     }
   }

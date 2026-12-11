@@ -3,7 +3,7 @@ import Image from 'next/image';
 import logo from '@/assets/images/absen-app-logo.png';
 import LoginForm from './LoginForm';
 
-export const metadata: Metadata = { title: 'Masuk | Absen App' };
+export const metadata: Metadata = { title: 'Masuk' };
 
 export default function LoginPage() {
   return (

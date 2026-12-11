@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { LuChevronRight } from 'react-icons/lu';
+import { appName } from '@/helpers/constants';
 
 type PageBreadcrumbProps = {
   title: string;
@@ -12,8 +13,8 @@ const PageBreadcrumb = ({ title, subtitle }: PageBreadcrumbProps) => {
       <h4 className="text-default-900 text-lg font-semibold">{title}</h4>
 
       <div className="md:flex hidden items-center gap-2 text-sm font-semibold">
-        <Link href="#" className="text-sm font-medium text-default-700">
-          Tailwick
+        <Link href="/periode-absensi" className="text-sm font-medium text-default-700">
+          {appName}
         </Link>
 
         <LuChevronRight
@@ -23,9 +24,7 @@ const PageBreadcrumb = ({ title, subtitle }: PageBreadcrumbProps) => {
 
         {subtitle && (
           <>
-            <Link href="#" className="text-sm font-medium text-default-700">
-              {subtitle}
-            </Link>
+            <span className="text-sm font-medium text-default-700">{subtitle}</span>
 
             <LuChevronRight
               className="text-sm flex-shrink-0 text-default-500 rtl:rotate-180"
@@ -34,9 +33,9 @@ const PageBreadcrumb = ({ title, subtitle }: PageBreadcrumbProps) => {
           </>
         )}
 
-        <Link href="#" className="text-sm font-medium text-default-700" aria-current="page">
+        <span className="text-sm font-medium text-default-700" aria-current="page">
           {title}
-        </Link>
+        </span>
       </div>
     </div>
   );

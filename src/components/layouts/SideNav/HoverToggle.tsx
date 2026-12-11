@@ -1,5 +1,5 @@
 'use client';
-import IconifyIcon from '@/components/client-wrapper/IconifyIcon';
+import { LuCircle } from 'react-icons/lu';
 import { useLayoutContext } from '@/context/useLayoutContext';
 
 const HoverToggle = () => {
@@ -13,7 +13,7 @@ const HoverToggle = () => {
   return (
     <div className="absolute top-0 end-5 flex h-topbar items-center justify">
       <button id="button-hover-toggle" onClick={toggleHoverSize}>
-        <IconifyIcon icon="tabler:circle" className="size-5" />
+        <LuCircle className="size-5" />
       </button>
     </div>
   );

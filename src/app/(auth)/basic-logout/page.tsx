@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { logoutAction } from '../login/actions';
 
-export const metadata: Metadata = { title: 'Keluar | Absen App' };
+export const metadata: Metadata = { title: 'Keluar' };
 
 export default function LogoutPage() {
   return (
